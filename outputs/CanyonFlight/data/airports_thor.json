@@ -1,0 +1,69 @@
+[
+ {
+  "id": "KDLH",
+  "name": "Duluth",
+  "le": "09",
+  "he": "27",
+  "primary": 1,
+  "east": 1787474.3543167445,
+  "north": 1333599.782974502,
+  "elevation": 435.25440000000003,
+  "heading": 91.91733371757816,
+  "true_heading": 92.3,
+  "length": 3872.0991595844125,
+  "width": 45.72,
+  "low": 435.25440000000003,
+  "high": 432.51120000000003,
+  "source": {
+   "runway_id": "242361",
+   "airport_ref": "3491",
+   "surface": "CON"
+  },
+  "apron_side": -1
+ },
+ {
+  "id": "KDLH",
+  "name": "Duluth",
+  "le": "03",
+  "he": "21",
+  "primary": 0,
+  "east": 1789098.6147716597,
+  "north": 1333655.3498592193,
+  "elevation": 433.31057879434974,
+  "heading": 36.324534175611625,
+  "true_heading": 31.5,
+  "length": 1844.7652788926598,
+  "width": 45.72,
+  "low": 432.39617879434974,
+  "high": 433.31057879434974,
+  "source": {
+   "runway_id": "242360",
+   "airport_ref": "3491",
+   "surface": "ASP"
+  },
+  "crossing_shift_m": 1.714,
+  "apron_side": -1
+ },
+ {
+  "id": "KDMA",
+  "name": "Davis-Monthan AFB",
+  "le": "12",
+  "he": "30",
+  "primary": 1,
+  "east": 82584.89481200544,
+  "north": -298241.2478566758,
+  "elevation": 824.1792,
+  "heading": 138.38341020367503,
+  "true_heading": 137.5,
+  "length": 4100.9365655624015,
+  "width": 60.96,
+  "low": 789.1272,
+  "high": 824.1792,
+  "source": {
+   "runway_id": "242000",
+   "airport_ref": "3492",
+   "surface": "PEM"
+  },
+  "apron_side": -1
+ }
+]
