@@ -2,17 +2,20 @@
 #ifdef CF_ANDROID
 #include "thor_objects.h"
 #include "terrain.h"
+#include "cf_quality.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #define SPAN 2048.f
-#define LOAD_RADIUS 7000.f   /* Chebyshev distance to the tile */
-#define KEEP_RADIUS 9000.f
-#define TREE_FULL 600.f      /* every tree within this distance of the tile */
-#define TREE_LAST 2500.f
-#define BUILDING_LAST 7500.f
+/* Distances follow the quality level (cf_quality.h; High: trees all within 600 m of the
+   tile, thinning to none at 2500 m, buildings to 7500 m, tiles loaded within 7000 m). */
+#define BUILDING_LAST (cfQuality()->buildingLast)
+#define TREE_FULL (cfQuality()->treeFull)
+#define TREE_LAST (cfQuality()->treeLast)
+#define LOAD_RADIUS (fmaxf(BUILDING_LAST,TREE_LAST)*.94f)   /* Chebyshev distance to the tile */
+#define KEEP_RADIUS (LOAD_RADIUS+2000.f)
 
 typedef struct {int x,y,used,trees,buildings,prisms;} Slot;
 static Slot slots[CF_OBJECT_SLOTS];

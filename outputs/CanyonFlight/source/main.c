@@ -28,6 +28,7 @@
 #include "f16_aero.h"
 #ifdef CF_ANDROID
 #include "platform.h" /* cfInput: Thor trigger travel for the rudder */
+#include "cf_quality.h" /* graphics levels (android/shim/quality.c) */
 #endif
 #include <malloc.h>
 /* v31.13: linear heap 48 MB (libctru default 32 MB). After the renderer only
@@ -608,6 +609,9 @@ static void scenery(const Flight *s,int showHints){
  label(6,230,.25f,white,"START:menu | ZL+X:performance snapshot");}
 #endif
  if(performanceNotice[0]&&showHints)label(7,80,.30f,cyan,"%s",performanceNotice);
+#ifdef CF_ANDROID
+ {const char *q=cfQualityNotice();if(q){rect(4,92,220,17,black);label(8,94,.32f,yellow,"%s",q);}}
+#endif
  if(aircraftNotice>0){rect(4,40,340,23,black);label(8,42,.36f,cyan,"%s selected - flight position retained",aircraft[s->aircraft].name);}
  if(s->crashed){rect(55,90,290,55,black);label(75,99,.65f,yellow,"AIRFRAME / HARD IMPACT");label(80,123,.4f,white,"SELECT to restart phase");}
 }
@@ -1022,6 +1026,9 @@ static void drawAppMenu(const AppMenu *m,const char *notice){
    else if(i==2)snprintf(text,sizeof(text),"Calibrate stick  (release, press A)");
    else if(i==3)snprintf(text,sizeof(text),"Stick deadzone   < %d%% >",m->deadzone);
    else if(i==4)snprintf(text,sizeof(text),"Lower screen     < %s >",m->lowerMap?"PFD + MAP":"PFD");
+#ifdef CF_ANDROID
+   else if(i==5)snprintf(text,sizeof(text),"Graphics         < %s >",cfQualityName(m->quality));
+#endif
    else snprintf(text,sizeof(text),"Back");
   }else if(m->screen==MENU_SAVE_SLOTS||m->screen==MENU_LOAD_SLOTS){
    if(i==3)snprintf(text,sizeof(text),"Back");
@@ -1031,8 +1038,13 @@ static void drawAppMenu(const AppMenu *m,const char *notice){
  }
  if(m->screen==MENU_AUDIO){
   circlePosition c;hidCircleRead(&c);
-  label(16,170,.29f,white,"Stick raw x %+4d  y %+4d   centre %+d %+d",c.dx,c.dy,stickCentreX,stickCentreY);
-  label(16,182,.29f,cyan,"Input  roll %+.2f  pitch %+.2f",stickAxis(c.dx,stickCentreX,m->deadzone),stickAxis(c.dy,stickCentreY,m->deadzone));
+#ifdef CF_ANDROID
+  const int stickY=38+menuRowHeight(m)*menuRows(m)+6; /* below the Graphics row */
+#else
+  const int stickY=170;
+#endif
+  label(16,stickY,.29f,white,"Stick raw x %+4d  y %+4d   centre %+d %+d",c.dx,c.dy,stickCentreX,stickCentreY);
+  label(16,stickY+12,.29f,cyan,"Input  roll %+.2f  pitch %+.2f",stickAxis(c.dx,stickCentreX,m->deadzone),stickAxis(c.dy,stickCentreY,m->deadzone));
  }
  if(m->screen==MENU_BUTTONS){
   /* Thor (AYN) controller layout in flight. */
@@ -1144,6 +1156,13 @@ int main(void){
   static int heldLastFrame;int loadFrame=holdingScenery||heldLastFrame;heldLastFrame=holdingScenery;
   if(!loadFrame&&!clockBack)recordFrameProfile(&frameProfile,rawElapsed,C3D_GetProcessingTime(),C3D_GetDrawingTime(),s.aircraft,view.exterior,paused||menu.screen!=MENU_FLIGHT,osGet3DSliderState()>.01f);
   if(frameProfile.count<30||frameProfile.next%30==0)frameStats=frameProfileStats(&frameProfile);
+#ifdef CF_ANDROID
+  /* Graphics level: first-flight benchmark and step-down (not in autotests); menu and level in step. */
+  cfQualityFrame(rawElapsed*1000,C3D_GetDrawingTime(),!loadFrame&&!clockBack&&!paused&&menu.screen==MENU_FLIGHT&&autoIndex<0);
+  {static int qualityShown=-1;
+   if(qualityShown<0||(menu.quality==qualityShown&&cfQualityLevel()!=qualityShown))menu.quality=qualityShown=cfQualityLevel();
+   else if(menu.quality!=qualityShown){cfQualitySet(menu.quality);qualityShown=menu.quality;}}
+#endif
   aircraftNotice=fmaxf(0,aircraftNotice-elapsed);gearNotice=fmaxf(0,gearNotice-elapsed);
   if(frameProfile.sum>0)fps=frameProfile.count*1000/frameProfile.sum;
   int menuWasOpen=menu.screen!=MENU_FLIGHT;
@@ -1246,6 +1265,7 @@ int main(void){
 #ifdef CF_ANDROID
   if(!paused){cfInput.flightFrame++;if(cfInput.throttleSet>=0)s.throttle=cfInput.throttleSet;} /* single-screen throttle slider */
   cfInput.throttleNow=s.throttle;
+  cfInput.hudIas=s.ias;cfInput.hudAltitude=s.pos.z*3.2808399f;cfInput.hudHeading=s.yaw*57.29578f;cfInput.hudVerticalSpeed=s.vel.z*196.850394f;
 #endif
   if(!paused&&!holdingScenery){
    s.throttle=clampf(s.throttle+(zoomChord?0:elapsed*.3f)*((held&KEY_DUP?1:0)-(held&KEY_DDOWN?1:0)),0,1);
@@ -1340,6 +1360,12 @@ int main(void){
     {float lms,lverts,lcity;nightLightFrameStats(&lms,&lverts,&lcity);
      if(lverts>0&&autoSummaryLen<(int)AUTO_SUMMARY_SIZE-100)autoSummaryLen+=snprintf(autoSummary+autoSummaryLen,AUTO_SUMMARY_SIZE-autoSummaryLen,
       "%s: night lights %.1f ms/frame, %.0f vertices, %.0f city lights considered\n",c->name,lms,lverts,lcity);}
+#ifdef CF_ANDROID
+    {double g=0,cpu=0;int k=frameProfile.count<FRAME_PROFILE_CAPACITY?frameProfile.count:FRAME_PROFILE_CAPACITY;
+     for(int i=0;i<k;i++){g+=frameProfile.data[i].gpuMs;cpu+=frameProfile.data[i].cpuMs;}
+     if(k&&autoSummaryLen<(int)AUTO_SUMMARY_SIZE-120)autoSummaryLen+=snprintf(autoSummary+autoSummaryLen,AUTO_SUMMARY_SIZE-autoSummaryLen,
+      "%s: graphics %s, GPU %.2f ms, CPU record %.2f ms (last %d frames), scale %.2f\n",c->name,cfQualityName(cfQualityLevel()),g/k,cpu/k,k,cfQuality()->renderScale);}
+#endif
     {int bt,btri,bres;float bms;cityBuildingStats(&bt,&btri,&bres,&bms);
      if(bres>0&&autoSummaryLen<(int)AUTO_SUMMARY_SIZE-100)autoSummaryLen+=snprintf(autoSummary+autoSummaryLen,AUTO_SUMMARY_SIZE-autoSummaryLen,
       "%s: buildings %d tiles drawn, %d triangles, %d tiles resident\n",c->name,bt,btri,bres);}

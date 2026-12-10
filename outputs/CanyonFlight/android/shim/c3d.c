@@ -17,6 +17,7 @@
 #include <GLES3/gl32.h>
 #include <stdarg.h>
 #include "platform.h"
+#include "cf_quality.h"
 
 void cfC2DFlush(void);
 void cfC2DTargetChanged(void);
@@ -190,8 +191,15 @@ static GLuint litProgram;static GLint litVr,litTex,litSun,litSunColor,litSky,lit
 static int litOn,litDraw;static CfAircraftLight litState;
 void cfSetAircraftLighting(const CfAircraftLight *light){litOn=light!=NULL;if(light)litState=*light;}
 static GLuint compile(GLenum type,const char *src);
+int cfGlesMinor=2;
+/* GLES 3.0 devices: the shaders only use GLSL ES 3.00 features, so the version line is all that changes. */
+void cfShaderSource(unsigned s,const char *src){
+ static const char v320[]="#version 320 es\n";
+ if(cfGlesMinor<2&&!strncmp(src,v320,sizeof(v320)-1)){const char *parts[2]={"#version 300 es\n",src+sizeof(v320)-1};glShaderSource(s,2,parts,NULL);}
+ else glShaderSource(s,1,&src,NULL);
+}
 static GLuint compile(GLenum type,const char *src){
- GLuint s=glCreateShader(type);glShaderSource(s,1,&src,NULL);glCompileShader(s);
+ GLuint s=glCreateShader(type);cfShaderSource(s,src);glCompileShader(s);
  GLint ok=0;glGetShaderiv(s,GL_COMPILE_STATUS,&ok);
  if(!ok){char log[2048];glGetShaderInfoLog(s,sizeof(log),NULL,log);cfLog("shader compile failed: %s\n%s",log,src);glDeleteShader(s);return 0;}
  return s;
@@ -305,7 +313,7 @@ static ProgramEntry *programFor(int kind){
 /* ------------------------------------------------------------------ init */
 bool C3D_Init(size_t cmdBufSize){
  (void)cmdBufSize;
- vsAircraft=compile(GL_VERTEX_SHADER,aircraftVs);vsLight=compile(GL_VERTEX_SHADER,lightVs);gsLight=compile(GL_GEOMETRY_SHADER,lightGs);
+ vsAircraft=compile(GL_VERTEX_SHADER,aircraftVs);vsLight=compile(GL_VERTEX_SHADER,lightVs);gsLight=cfGlesMinor>=2?compile(GL_GEOMETRY_SHADER,lightGs):0; /* geometry shaders: GLES 3.2 only */
  if(!vsAircraft||!vsLight)return false;
  if(!gsLight)cfLog("geometry shader unavailable: no night lights");
  glGenVertexArrays(1,&vao);glGenBuffers(1,&streamVbo);glGenBuffers(1,&streamIbo);
@@ -321,6 +329,7 @@ bool C3D_Init(size_t cmdBufSize){
  const char *ext=(const char*)glGetString(GL_EXTENSIONS);
  if(ext&&strstr(ext,"GL_EXT_texture_filter_anisotropic")){glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT,&maxAnisotropy);if(maxAnisotropy>16)maxAnisotropy=16;}
  cfLog("anisotropic filtering: %.0fx",maxAnisotropy);
+ cfQualityInit((const char*)glGetString(GL_RENDERER));
  return true;
 }
 void C3D_Fini(void){}
@@ -481,17 +490,21 @@ static void textureUpdateInner(C3D_Tex *t){
  if(!t->glName){GLuint n;glGenTextures(1,&n);t->glName=n;t->dirty|=3;}
  glBindTexture(GL_TEXTURE_2D,t->glName);
  if(t->dirty&1){
+  /* Quality: 4096 px photo tiles may skip their top mip levels (a new GL name frees the old ones). */
+  int base=t->fmt==GPU_ETC1&&t->width>=4096?cfQuality()->photoBaseLevel:0;if(base>t->maxLevel)base=t->maxLevel;if(base<0)base=0;
+  if(base!=t->glBase){GLuint n=t->glName;glDeleteTextures(1,&n);glGenTextures(1,&n);t->glName=n;glBindTexture(GL_TEXTURE_2D,n);t->glBase=base;t->dirty|=3;}
   glPixelStorei(GL_UNPACK_ALIGNMENT,1);
   const u8 *p=t->data;
-  for(int l=0;l<=t->maxLevel;l++){int w=t->width>>l,h=t->height>>l;uploadLevel(t,l,p,w,h);p+=levelBytes(t->fmt,w,h);}
-  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAX_LEVEL,t->maxLevel);
+  for(int l=0;l<=t->maxLevel;l++){int w=t->width>>l,h=t->height>>l;if(l>=base)uploadLevel(t,l,p,w,h);p+=levelBytes(t->fmt,w,h);}
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_BASE_LEVEL,base);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAX_LEVEL,t->maxLevel);
  }
  if(t->dirty&3){
   GLenum min=t->minFilter==GPU_LINEAR?GL_LINEAR:GL_NEAREST;
   if(t->maxLevel>0)min=t->minFilter==GPU_LINEAR?(t->mipFilter==GPU_LINEAR?GL_LINEAR_MIPMAP_LINEAR:GL_LINEAR_MIPMAP_NEAREST):(t->mipFilter==GPU_LINEAR?GL_NEAREST_MIPMAP_LINEAR:GL_NEAREST_MIPMAP_NEAREST);
   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,min);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,t->magFilter==GPU_LINEAR?GL_LINEAR:GL_NEAREST);
   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,glWrap(t->wrapS));glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,glWrap(t->wrapT));
-  if(maxAnisotropy>1)glTexParameterf(GL_TEXTURE_2D,GL_TEXTURE_MAX_ANISOTROPY_EXT,t->maxLevel>0&&t->minFilter==GPU_LINEAR?maxAnisotropy:1.f);
+  {float an=maxAnisotropy<cfQuality()->anisotropy?maxAnisotropy:cfQuality()->anisotropy;
+   if(maxAnisotropy>1)glTexParameterf(GL_TEXTURE_2D,GL_TEXTURE_MAX_ANISOTROPY_EXT,t->maxLevel>0&&t->minFilter==GPU_LINEAR&&an>1?an:1.f);}
  }
  t->dirty=0;
 }
@@ -600,12 +613,21 @@ C3D_RenderTarget *C3D_RenderTargetCreate(int width,int height,GPU_COLORBUF color
  return t;
 }
 static void allocateTargetSized(C3D_RenderTarget *t,int w,int h);
-static void allocateTarget(C3D_RenderTarget *t){int w,h;cfScreenPixels(t->screen,&w,&h);allocateTargetSized(t,w,h);}
+/* Top image: quality render scale and MSAA (re-made at the next frame when they change). */
+static void targetWanted(C3D_RenderTarget *t,int *w,int *h,int *samples){
+ cfScreenPixels(t->screen,w,h);*samples=MSAA_SAMPLES;
+ if(t->screen==GFX_TOP){const CfQualitySettings *q=cfQuality();*w=((int)(*w*q->renderScale+.5f))&~1;*h=((int)(*h*q->renderScale+.5f))&~1;*samples=q->msaa;}
+}
+static void allocateTarget(C3D_RenderTarget *t){int w,h,n;targetWanted(t,&w,&h,&n);t->samples=n;allocateTargetSized(t,w,h);}
+static void freeTarget(C3D_RenderTarget *t){
+ GLuint f[2]={t->fbo,t->resolveFbo},r[3]={t->color,t->depth,t->resolveColor};
+ glDeleteFramebuffers(2,f);glDeleteRenderbuffers(3,r);t->fbo=t->resolveFbo=t->color=t->depth=t->resolveColor=0;
+}
 static void allocateTargetSized(C3D_RenderTarget *t,int w,int h){
- t->pixelW=w;t->pixelH=h;
+ t->pixelW=w;t->pixelH=h;int samples=t->samples>0?t->samples:MSAA_SAMPLES;GLint maxSamples=4;glGetIntegerv(GL_MAX_SAMPLES,&maxSamples);if(samples>maxSamples)samples=maxSamples;
  GLuint fbo,color,depth;glGenFramebuffers(1,&fbo);glGenRenderbuffers(1,&color);glGenRenderbuffers(1,&depth);
- glBindRenderbuffer(GL_RENDERBUFFER,color);glRenderbufferStorageMultisample(GL_RENDERBUFFER,MSAA_SAMPLES,GL_RGBA8,w,h);
- glBindRenderbuffer(GL_RENDERBUFFER,depth);glRenderbufferStorageMultisample(GL_RENDERBUFFER,MSAA_SAMPLES,GL_DEPTH24_STENCIL8,w,h);
+ glBindRenderbuffer(GL_RENDERBUFFER,color);glRenderbufferStorageMultisample(GL_RENDERBUFFER,samples,GL_RGBA8,w,h);
+ glBindRenderbuffer(GL_RENDERBUFFER,depth);glRenderbufferStorageMultisample(GL_RENDERBUFFER,samples,GL_DEPTH24_STENCIL8,w,h);
  glBindFramebuffer(GL_FRAMEBUFFER,fbo);
  glFramebufferRenderbuffer(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_RENDERBUFFER,color);
  glFramebufferRenderbuffer(GL_FRAMEBUFFER,GL_DEPTH_STENCIL_ATTACHMENT,GL_RENDERBUFFER,depth);
@@ -672,7 +694,28 @@ void C3D_RenderTargetClear(C3D_RenderTarget *target,int clearBits,u32 clearColor
 C3D_FrameBuf *C3D_GetFrameBuf(void){static C3D_FrameBuf none;return current?&current->frameBuf:&none;}
 void C3D_FrameBufClear(C3D_FrameBuf *fb,int clearBits,u32 clearColor,u32 clearDepth){cfC2DFlush();clearTarget(fb?(C3D_RenderTarget*)fb->colorBuf:NULL,clearBits,clearColor,clearDepth);}
 static u64 lastFrameEndTick;static double gapMax,frameMax,presentMax,recordMax;
-bool C3D_FrameBegin(u8 flags){(void)flags;frameStartTick=svcGetSystemTick();if(lastFrameEndTick){double g=(frameStartTick-lastFrameEndTick)/1e6;if(g>gapMax)gapMax=g;}vboOffset=STREAM_VBO_BYTES;iboOffset=STREAM_IBO_BYTES;return true;}
+/* GPU time per frame (GL_EXT_disjoint_timer_query), read back a few frames later. */
+#define GPU_QUERIES 4
+#define GL_TIME_ELAPSED_Q 0x88BF
+#define GL_GPU_DISJOINT_Q 0x8FBB
+static GLuint gpuQueries[GPU_QUERIES];static int gpuQueryState[GPU_QUERIES],gpuQueryNext,gpuTimer=-1,gpuQueryOpen;static float gpuLastMs;
+float cfGpuFrameMs(void){return gpuLastMs;}
+float C3D_GetDrawingTime(void){return gpuLastMs;}
+static void gpuTimerBegin(void){
+ if(gpuTimer<0){const char *e=(const char*)glGetString(GL_EXTENSIONS);gpuTimer=e&&strstr(e,"GL_EXT_disjoint_timer_query")?1:0;
+  if(gpuTimer)glGenQueries(GPU_QUERIES,gpuQueries);cfLog("GPU timer queries: %s",gpuTimer?"yes":"no");}
+ if(!gpuTimer)return;
+ for(int i=0;i<GPU_QUERIES;i++)if(gpuQueryState[i]){GLuint ready=0;glGetQueryObjectuiv(gpuQueries[i],GL_QUERY_RESULT_AVAILABLE,&ready);
+  if(ready){GLuint ns=0;glGetQueryObjectuiv(gpuQueries[i],GL_QUERY_RESULT,&ns);GLint disjoint=0;glGetIntegerv(GL_GPU_DISJOINT_Q,&disjoint);
+   if(!disjoint)gpuLastMs=ns/1e6f;gpuQueryState[i]=0;}}
+ int q=gpuQueryNext;if(gpuQueryState[q])return; /* all busy: skip this frame */
+ glBeginQuery(GL_TIME_ELAPSED_Q,gpuQueries[q]);gpuQueryOpen=1;
+}
+static void gpuTimerEnd(void){if(!gpuQueryOpen)return;glEndQuery(GL_TIME_ELAPSED_Q);gpuQueryOpen=0;gpuQueryState[gpuQueryNext]=1;gpuQueryNext=(gpuQueryNext+1)%GPU_QUERIES;}
+bool C3D_FrameBegin(u8 flags){(void)flags;frameStartTick=svcGetSystemTick();
+ for(int i=0;i<targetCount;i++){C3D_RenderTarget *t=targets[i];if(t->screen!=GFX_TOP||!t->fbo)continue;int w,h,n;targetWanted(t,&w,&h,&n);
+  if(w!=t->pixelW||h!=t->pixelH||n!=t->samples){if(current==t){cfC2DFlush();current=NULL;cfC2DTargetChanged();}freeTarget(t);t->samples=n;allocateTargetSized(t,w,h);glBindFramebuffer(GL_FRAMEBUFFER,0);cfLog("top image %dx%d, %dx MSAA",w,h,n);}}
+ gpuTimerBegin();if(lastFrameEndTick){double g=(frameStartTick-lastFrameEndTick)/1e6;if(g>gapMax)gapMax=g;}vboOffset=STREAM_VBO_BYTES;iboOffset=STREAM_IBO_BYTES;return true;}
 void C3D_FrameSplit(u8 flags){(void)flags;cfC2DFlush();}
 void C3D_DepthMap(bool bIsZBuffer,float zScale,float zOffset){(void)bIsZBuffer;(void)zScale;(void)zOffset;}
 void C3D_FrameEnd(u8 flags){
@@ -681,7 +724,7 @@ void C3D_FrameEnd(u8 flags){
  C3D_RenderTarget *top=NULL,*bottom=NULL;
  for(int i=0;i<targetCount;i++)if(targets[i]->shown){if(targets[i]->screen==GFX_TOP)top=targets[i];else if(targets[i]->screen==GFX_BOTTOM)bottom=targets[i];}
  u64 t1=svcGetSystemTick();
- resolveTarget(top);resolveTarget(bottom);current=NULL;cfC2DTargetChanged();
+ resolveTarget(top);resolveTarget(bottom);current=NULL;cfC2DTargetChanged();gpuTimerEnd();
  u64 t2=svcGetSystemTick();
  cfPresent(top?top->resolveFbo:0,top?top->pixelW:0,top?top->pixelH:0,bottom?bottom->resolveFbo:0,bottom?bottom->pixelW:0,bottom?bottom->pixelH:0);
  /* Perf log every ~120 frames: frame interval, draw recording, resolve, present+swap (ms). */
@@ -694,7 +737,6 @@ void C3D_FrameEnd(u8 flags){
   memset(sum,0,sizeof(sum));n=0;perfCopyMs=perfUploadMs=perfDrawMs=perfUploadMB=0;perfDraws=0;gapMax=frameMax=presentMax=recordMax=0;}
 }
 float C3D_GetProcessingTime(void){return lastCpuMs;}
-float C3D_GetDrawingTime(void){return 0;}
 
 void C3D_SyncDisplayTransfer(u32 *inadr,u32 indim,u32 *outadr,u32 outdim,u32 flags){
  (void)indim;(void)flags;C3D_RenderTarget *t=(C3D_RenderTarget*)inadr;if(!t||!t->fbo)return;

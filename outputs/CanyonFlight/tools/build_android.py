@@ -1,11 +1,14 @@
-"""Build the 3DMicroFlight Android APK for the AYN Thor (arm64, Android 13).
+"""Build the 3DMicroFlight Android APK (AYN Thor and other Android 11+ phones/tablets with GLES 3.0+).
 
 No Gradle: NDK clang compiles the shared game sources (source/*.c, unchanged)
 with the libctru/citro3d/citro2d shim (android/shim) and the Android front end
 (android/app), Java goes through javac + d8, and aapt2/zipalign/apksigner
 package and sign the APK with a local debug key.
 
-    python -P outputs/CanyonFlight/tools/build_android.py [--clean] [-j N]
+    python -P outputs/CanyonFlight/tools/build_android.py [--clean] [-j N] [--arm64-only]
+
+One APK with arm64-v8a (phones, tablets, the Thor) and x86_64 (Chromebooks,
+the Android emulator) libraries; --arm64-only skips x86_64 for quick Thor runs.
 
 Toolchain (override with environment variables):
     ANDROID_SDK  <android>/sdk   (platforms;android-33, build-tools;34.0.0, ndk r27c)
@@ -23,7 +26,8 @@ BUILD_TOOLS = SDK / 'build-tools' / '34.0.0'
 PLATFORM = SDK / 'platforms' / 'android-33' / 'android.jar'
 JAVA_HOME = Path(os.environ.get('JAVA_HOME_17') or next(iter(sorted(glob.glob('<android>/jdk-17*'))), os.environ.get('JAVA_HOME', '')))
 CLANG = NDK / 'toolchains' / 'llvm' / 'prebuilt' / 'windows-x86_64' / 'bin' / 'clang.exe'
-TARGET = 'aarch64-linux-android30'
+MIN_API = 30
+ABIS = {'arm64-v8a': f'aarch64-linux-android{MIN_API}', 'x86_64': f'x86_64-linux-android{MIN_API}'}
 GLUE = NDK / 'sources' / 'android' / 'native_app_glue'
 KEYSTORE = Path(os.environ.get('CF_ANDROID_KEYSTORE', '<android>/3dmicroflight-debug.keystore'))
 LIB = '3dmicroflight'
@@ -73,13 +77,11 @@ def write_if_changed(path, text):
         path.write_text(text)
 
 
-def compile_all(jobs, clean):
-    gen = OUT / 'gen'; obj = OUT / 'obj'
-    if clean and OUT.exists():
-        shutil.rmtree(OUT)
+def compile_all(jobs, abi):
+    gen = OUT / 'gen'; obj = OUT / 'obj' / abi
     generate(gen); obj.mkdir(parents=True, exist_ok=True)
     includes = [ROOT / 'android' / 'shim' / 'include', ROOT / 'include', gen, ROOT / 'android' / 'shim', GLUE]
-    base = [CLANG, f'--target={TARGET}', '-O2', '-g', '-fPIC', '-fno-strict-aliasing', '-D__3DS__', '-DCF_ANDROID', '-DCF_TOP_HALF_WIDTH=213.33333f', '-DCF_PIXEL_FONT=0', '-DCF_BOLD_LOWER=0',
+    base = [CLANG, f'--target={ABIS[abi]}', '-O2', '-g', '-fPIC', '-fno-strict-aliasing', '-D__3DS__', '-DCF_ANDROID', '-DCF_TOP_HALF_WIDTH=213.33333f', '-DCF_PIXEL_FONT=0', '-DCF_BOLD_LOWER=0',
             '-DAIRCRAFT_FACE_CAPACITY=40000', '-DCF_AIRCRAFT_TEXTURE_SIZE=2048', '-DCF_AIRCRAFT_TEXTURE_BYTES=11184768', '-DSTREAM_UPLOAD_BUDGET=4194304u',
             # Detail D2: 8 m terrain rings (8..4096 m cells), 128 cells per ring (half the cell size at every distance)
             '-DSCENERY_CELL0=8', '-DSCENERY_LEVELS=10', '-DSCENERY_RING=128', '-DRENDER_WORLD_CAPACITY=2400000', '-DWORLD_DRAW_RANGES=24576', '-DSCENERY_PARTS_PER_FRAME=16', '-DSCENERY_BUILD_BUDGET_MS=5', '-DSCENERY_PART_CAPACITY=120000',
@@ -110,7 +112,7 @@ def compile_all(jobs, clean):
             tasks.append(flags + extra + ['-c', src, '-o', o])
         yield o
     if tasks:
-        print(f'compiling {len(tasks)} of {len(sources)} files')
+        print(f'{abi}: compiling {len(tasks)} of {len(sources)} files')
         with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
             for r in pool.map(lambda c: subprocess.run([str(x) for x in c], capture_output=True, text=True), tasks):
                 warnings = '\n'.join(l for l in r.stderr.splitlines() if 'warning' in l or 'error' in l)
@@ -120,26 +122,36 @@ def compile_all(jobs, clean):
                     print(warnings[:4000])
 
 
-def build(jobs, clean):
-    objects = list(compile_all(jobs, clean))
-    lib_dir = OUT / 'apk' / 'lib' / 'arm64-v8a'; lib_dir.mkdir(parents=True, exist_ok=True)
+def build_lib(jobs, abi):
+    objects = list(compile_all(jobs, abi))
+    lib_dir = OUT / 'apk' / 'lib' / abi; lib_dir.mkdir(parents=True, exist_ok=True)
     so = lib_dir / f'lib{LIB}.so'
-    run([CLANG, f'--target={TARGET}', '-shared', '-o', so, *objects, '-u', 'ANativeActivity_onCreate',
-         '-landroid', '-lnativewindow', '-llog', '-lEGL', '-lGLESv3', '-laaudio', '-lm', '-Wl,--build-id=sha1', '-Wl,-z,max-page-size=16384'])
-    print(f'{so.name}: {so.stat().st_size / 1e6:.1f} MB')
+    if not so.exists() or so.stat().st_mtime < max(o.stat().st_mtime for o in objects):
+        run([CLANG, f'--target={ABIS[abi]}', '-shared', '-o', so, *objects, '-u', 'ANativeActivity_onCreate',
+             '-landroid', '-lnativewindow', '-llog', '-lEGL', '-lGLESv3', '-laaudio', '-lm', '-Wl,--build-id=sha1', '-Wl,-z,max-page-size=16384'])
+    print(f'{abi}/{so.name}: {so.stat().st_size / 1e6:.1f} MB')
+    return so
+
+
+def build(jobs, clean, abis):
+    if clean and OUT.exists():
+        for d in ('obj', 'apk', 'gen'):   # keeps data_thor (imported aircraft, airports)
+            shutil.rmtree(OUT / d, ignore_errors=True)
+    libs = {abi: build_lib(jobs, abi) for abi in abis}
 
     classes = OUT / 'classes'; dex = OUT / 'dex'
     shutil.rmtree(classes, ignore_errors=True); shutil.rmtree(dex, ignore_errors=True); classes.mkdir(); dex.mkdir()
     java = sorted((ROOT / 'android' / 'java').rglob('*.java'))
     run([JAVA_HOME / 'bin' / 'javac.exe', '-source', '8', '-target', '8', '-Xlint:-options', '-bootclasspath', PLATFORM, '-d', classes, *java])
-    run([BUILD_TOOLS / 'd8.bat', '--release', '--min-api', '30', '--lib', PLATFORM, '--output', dex, *sorted(classes.rglob('*.class'))])
+    run([BUILD_TOOLS / 'd8.bat', '--release', '--min-api', str(MIN_API), '--lib', PLATFORM, '--output', dex, *sorted(classes.rglob('*.class'))])
 
     unsigned = OUT / 'unsigned.apk'; aligned = OUT / 'aligned.apk'; apk = OUT / '3DMicroFlight-thor.apk'
     run([BUILD_TOOLS / 'aapt2.exe', 'link', '-o', unsigned, '--manifest', ROOT / 'android' / 'AndroidManifest.xml', '-I', PLATFORM,
-         '--min-sdk-version', '30', '--target-sdk-version', '33'])
+         '--min-sdk-version', str(MIN_API), '--target-sdk-version', '33'])
     with zipfile.ZipFile(unsigned, 'a', zipfile.ZIP_DEFLATED) as z:
         z.write(dex / 'classes.dex', 'classes.dex')
-        z.write(so, f'lib/arm64-v8a/{so.name}')
+        for abi, so in libs.items():
+            z.write(so, f'lib/{abi}/{so.name}')
     run([BUILD_TOOLS / 'zipalign.exe', '-p', '-f', '4', unsigned, aligned])
     if not KEYSTORE.exists():
         run([JAVA_HOME / 'bin' / 'keytool.exe', '-genkeypair', '-keystore', KEYSTORE, '-storepass', 'android', '-keypass', 'android',
@@ -154,5 +166,6 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--clean', action='store_true')
     ap.add_argument('-j', type=int, default=6)
+    ap.add_argument('--arm64-only', action='store_true', help='skip the x86_64 library (quick Thor builds)')
     a = ap.parse_args()
-    build(a.j, a.clean)
+    build(a.j, a.clean, ['arm64-v8a'] if a.arm64_only else list(ABIS))

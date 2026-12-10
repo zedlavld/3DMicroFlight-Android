@@ -8,6 +8,9 @@
 #include "terrain.h"
 #include "daylight.h"
 #include "night_lights_bin.h"
+#ifdef CF_ANDROID
+#include "cf_quality.h"
+#endif
 typedef struct {int16_t cx,cy;uint32_t first;uint16_t n[3];} Cell;
 typedef struct {int16_t dx,dy;uint8_t attr,brightness;} Point;
 /* v1.1p14: gpu holds cap lights (grown as the camera comes closer, not n2 up front: dense
@@ -133,7 +136,11 @@ void cityLights(const CameraPose *camera,unsigned frame,CityDraw draw){
  if(!usState)usOpen();
  if(usState>0)usCollect();
  Vec eye=camera->eye;int budget=600;
+#ifdef CF_ANDROID
+ const float detail=cfQuality()->lightScale,reach[3]={42000,10000*detail,3500*detail}; /* quality: denser light rings nearer in on lower levels */
+#else
  const float reach[3]={42000,10000,3500};
+#endif
  int r=(int)ceilf(reach[0]/cellSize);int ex=(int)floorf(eye.x/cellSize),ey=(int)floorf(eye.y/cellSize);
  for(int k=0;k<storeCount;k++){Store *s=&stores[k];int onCard=!s->points;
  for(int pass=0;pass<2;pass++){  /* pass 0 fills cells within 10 km only; pass 1 fills the rest and draws */

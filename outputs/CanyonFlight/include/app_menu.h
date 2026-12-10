@@ -11,7 +11,8 @@ enum {MENU_NONE,MENU_START_FLIGHT,MENU_RESUME,MENU_SAVE,MENU_LOAD,MENU_QUIT,MENU
 /* v35.15 autotestCases: cases in autotest.txt; the title menu then offers "Run autotest" (row 4). */
 /* v1.1p18 lowerMap: 1 = lower screen split, moving map left and flight data right (row 4 of
    Audio & controls, saved with the controls). */
-typedef struct {int screen,row,returnScreen,aircraft,airport,phase,weather,hasSave,slot,volume,muted,deadzone,timeOfDay,autotestCases,lowerMap;} AppMenu;
+/* Android quality: graphics level (CF_QUALITY_*), row 5 of Audio & controls (then Back). */
+typedef struct {int screen,row,returnScreen,aircraft,airport,phase,weather,hasSave,slot,volume,muted,deadzone,timeOfDay,autotestCases,lowerMap,quality;} AppMenu;
 /* v34: setup rows are aircraft, airport, stage, weather, time of day
    (TIME_* in daylight.h), start flight, back. */
 int menuRowHeight(const AppMenu *m);

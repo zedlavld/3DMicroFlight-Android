@@ -4,6 +4,7 @@
 #ifdef CF_ANDROID
 #include "thor_landmarks.h"
 #include "terrain.h"
+#include "cf_quality.h"
 #include <math.h>
 #include <string.h>
 
@@ -505,7 +506,7 @@ void thorLandmarksDraw(const CfObjectView *view,Vec eye){
  static CfLandmarkDraw draws[CF_LANDMARK_SLOTS];int n=0,built=0;
  for(int i=0;i<LANDMARKS&&i<CF_LANDMARK_SLOTS;i++){
   double e,no;float stretch;frame(&landmarks[i],&e,&no,&stretch);
-  double dx=e-eye.x,dy=no-eye.y,d=sqrt(dx*dx+dy*dy);if(d>(landmarks[i].radius>0?landmarks[i].radius:DRAW_RADIUS))continue;
+  double dx=e-eye.x,dy=no-eye.y,d=sqrt(dx*dx+dy*dy);if(d>(landmarks[i].radius>0?landmarks[i].radius:DRAW_RADIUS)*cfQuality()->landmarkScale)continue;
   int near=d<REBUILD_RADIUS;
   if(!built&&(!landmarks[i].built||(near&&!landmarks[i].fine))){build(i,near);built=1;}
   if(!landmarks[i].built)continue;

@@ -11,6 +11,9 @@ import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.hardware.display.DisplayManager;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.DisplayMetrics;
 import android.view.Display;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -22,7 +25,10 @@ import android.view.WindowManager;
 
 /** 3DMicroFlight: the game runs in native code (NativeActivity, lib3dmicroflight.so).
  *  This class only puts the 3DS lower screen on the AYN Thor's second display as a
- *  Presentation and forwards its surface, touches and any gamepad input it receives. */
+ *  Presentation and forwards its surface, touches and any gamepad input it receives.
+ *  A DisplayListener moves the lower screen when a second display is plugged in or
+ *  removed (the native side switches to or from the single-screen layout with the
+ *  surface), and the main display's real density goes to the native layout code. */
 public class MainActivity extends NativeActivity {
     static { System.loadLibrary("3dmicroflight"); }
 
@@ -31,19 +37,55 @@ public class MainActivity extends NativeActivity {
     static native boolean nativeKey(int keyCode, boolean down);
     static native void nativeFontAtlas(byte[] alpha, int w, int h, float[] meta);
     static native void nativeMotion(float x, float y, float z, float rz, float hatX, float hatY, float lt, float rt);
+    static native void nativeDisplayDpi(float xdpi, float ydpi);
 
     private BottomScreen bottom;
+    private boolean resumed;
+    /** files/phone_layout: displays present at start (the Thor's own lower screen) are left
+     *  unused so the single-screen layout can be tested; displays added later still count. */
+    private final java.util.HashSet<Integer> ignoredDisplays = new java.util.HashSet<>();
+    private final DisplayManager.DisplayListener displayListener = new DisplayManager.DisplayListener() {
+        @Override public void onDisplayAdded(int id) { if (resumed) showBottom(); }
+        @Override public void onDisplayRemoved(int id) {
+            ignoredDisplays.remove(id);
+            if (bottom != null && bottom.getDisplay().getDisplayId() == id) { bottom.dismiss(); bottom = null; }
+            if (resumed) showBottom();
+        }
+        @Override public void onDisplayChanged(int id) { if (id == Display.DEFAULT_DISPLAY) sendDpi(); }
+    };
 
     @Override protected void onCreate(Bundle state) {
         buildFontAtlas(); // before super.onCreate starts the native thread
+        sendDpi();
+        DisplayManager dm = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
+        if (new java.io.File(getExternalFilesDir(null), "phone_layout").exists())
+            for (Display d : dm.getDisplays()) if (d.getDisplayId() != Display.DEFAULT_DISPLAY) ignoredDisplays.add(d.getDisplayId());
+        dm.registerDisplayListener(displayListener, new Handler(Looper.getMainLooper()));
         super.onCreate(state);
+        testHotplug();
         LiveWeather.start(getExternalFilesDir(null));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
-    @Override protected void onResume() { super.onResume(); immersive(); showBottom(); }
+    @Override protected void onResume() { super.onResume(); resumed = true; immersive(); showBottom(); }
     @Override protected void onPause() {
+        resumed = false;
         if (bottom != null) { bottom.dismiss(); bottom = null; }
         super.onPause();
+    }
+    @Override protected void onDestroy() {
+        ((DisplayManager) getSystemService(Context.DISPLAY_SERVICE)).unregisterDisplayListener(displayListener);
+        super.onDestroy();
+    }
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); sendDpi(); }
+
+    /** The main display's physical density (pixels per inch), for picking the single-screen layout. */
+    @SuppressWarnings("deprecation")
+    private void sendDpi() {
+        DisplayMetrics m = new DisplayMetrics();
+        Display d = ((DisplayManager) getSystemService(Context.DISPLAY_SERVICE)).getDisplay(Display.DEFAULT_DISPLAY);
+        if (d == null) return;
+        d.getRealMetrics(m);
+        nativeDisplayDpi(m.xdpi > 0 ? m.xdpi : m.densityDpi, m.ydpi > 0 ? m.ydpi : m.densityDpi);
     }
     @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); if (focus) immersive(); }
 
@@ -91,16 +133,57 @@ public class MainActivity extends NativeActivity {
 
     private void showBottom() {
         if (bottom != null) return;
-        // files/phone_layout: test the single-screen (phone) layout on a two-screen device
-        if (new java.io.File(getExternalFilesDir(null), "phone_layout").exists()) return;
         DisplayManager dm = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
         Display target = null;
-        Display[] presentation = dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION);
-        if (presentation.length > 0) target = presentation[0];
-        if (target == null) for (Display d : dm.getDisplays()) if (d.getDisplayId() != Display.DEFAULT_DISPLAY) { target = d; break; }
+        for (Display d : dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION))
+            if (!ignoredDisplays.contains(d.getDisplayId())) { target = d; break; }
+        if (target == null) for (Display d : dm.getDisplays())
+            if (d.getDisplayId() != Display.DEFAULT_DISPLAY && !ignoredDisplays.contains(d.getDisplayId())) { target = d; break; }
         if (target == null) return; // single screen: the lower screen is drawn over the top one
-        try { bottom = new BottomScreen(this, target); bottom.show(); }
+        android.util.Log.i("3DMicroFlight", "lower screen on display " + target.getDisplayId() + " (" + target.getName() + ")");
+        try {
+            final BottomScreen b = new BottomScreen(this, target);
+            b.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
+                @Override public void onDismiss(android.content.DialogInterface dialog) { if (bottom == b) bottom = null; }
+            });
+            bottom = b; b.show();
+        }
         catch (RuntimeException e) { bottom = null; }
+    }
+
+    /** Test only, files/test_hotplug ("<add s> <remove s>", default 30 60): adds a virtual presentation
+     *  display mid-flight and removes it later, as if a second screen were plugged in and pulled out.
+     *  Its first frames are saved as files/hotplug_lower.png to show the lower screen moved there. */
+    private void testHotplug() {
+        final java.io.File dir = getExternalFilesDir(null), cfg = new java.io.File(dir, "test_hotplug");
+        if (!cfg.exists()) return;
+        int add = 30, remove = 60;
+        try (java.util.Scanner s = new java.util.Scanner(cfg)) { if (s.hasNextInt()) add = s.nextInt(); if (s.hasNextInt()) remove = s.nextInt(); }
+        catch (java.io.IOException e) { }
+        final Handler h = new Handler(Looper.getMainLooper());
+        final android.media.ImageReader reader = android.media.ImageReader.newInstance(1240, 1080, android.graphics.PixelFormat.RGBA_8888, 2);
+        final android.hardware.display.VirtualDisplay[] vd = new android.hardware.display.VirtualDisplay[1];
+        h.postDelayed(new Runnable() { @Override public void run() {
+            DisplayManager dm = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
+            vd[0] = dm.createVirtualDisplay("3DMicroFlight hotplug test", 1240, 1080, 320, reader.getSurface(),
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION);
+            android.util.Log.i("3DMicroFlight", "test_hotplug: virtual display added");
+        }}, add * 1000L);
+        h.postDelayed(new Runnable() { @Override public void run() {
+            android.media.Image img = reader.acquireLatestImage();
+            if (img == null) { android.util.Log.i("3DMicroFlight", "test_hotplug: no frame on the virtual display"); return; }
+            android.media.Image.Plane pl = img.getPlanes()[0];
+            int stride = pl.getRowStride() / pl.getPixelStride();
+            Bitmap b = Bitmap.createBitmap(stride, img.getHeight(), Bitmap.Config.ARGB_8888);
+            b.copyPixelsFromBuffer(pl.getBuffer()); img.close();
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(dir, "hotplug_lower.png"))) {
+                Bitmap.createBitmap(b, 0, 0, 1240, 1080).compress(Bitmap.CompressFormat.PNG, 100, o);
+                android.util.Log.i("3DMicroFlight", "test_hotplug: saved hotplug_lower.png");
+            } catch (java.io.IOException e) { }
+        }}, add * 1000L + 8000L);
+        h.postDelayed(new Runnable() { @Override public void run() {
+            if (vd[0] != null) { vd[0].release(); vd[0] = null; android.util.Log.i("3DMicroFlight", "test_hotplug: virtual display removed"); }
+        }}, remove * 1000L);
     }
 
     static boolean forwardMotion(MotionEvent e) {

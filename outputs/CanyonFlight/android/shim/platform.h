@@ -15,6 +15,8 @@ typedef struct {
  /* single-screen touch controls (touch_controls.c): throttleSet 0..1 while the slider is held, else -1;
     the game writes its throttle and counts flight frames so the slider and layout follow it */
  float throttleSet,throttleNow;int flightFrame;
+ /* heads-up readouts for the small-phone layout (main.c): knots CAS, feet, degrees, feet per minute */
+ float hudIas,hudAltitude,hudHeading,hudVerticalSpeed;
 } CfInput;
 extern CfInput cfInput;
 
@@ -22,6 +24,12 @@ extern CfInput cfInput;
    Android system font. meta: cellW, cellH, baseline, capHeight, columns, padX,
    then the advance of ASCII 32..126 (95 values), all in atlas pixels. */
 extern unsigned char *cfFontAtlas;extern int cfFontW,cfFontH;extern float cfFontMeta[6+96]; /* glyph 95 (code 127) = degree sign */
+
+/* GLES context minor version (android_main.c initEgl): 2 on GLES 3.2, 0 on a
+   GLES 3.0 device (or with the files/gles30 flag file). c3d.c cfShaderSource
+   turns the "#version 320 es" shaders into "#version 300 es" when it is 0. */
+extern int cfGlesMinor;
+void cfShaderSource(unsigned shader,const char *src);
 
 /* App data folder (no trailing slash). */
 extern char cfDataPath[512];

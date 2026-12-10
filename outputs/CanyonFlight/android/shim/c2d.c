@@ -37,7 +37,7 @@ static const char *fs2d=
 "void main(){vec4 t=texture(tex,vec2(vuv.x,1.0-vuv.y));fragColor=vtex>1.5?t*vcolor:vtex>0.5?vec4(vcolor.rgb,vcolor.a*t.a):vcolor;}\n";
 
 static GLuint compile2d(GLenum type,const char *src){
- GLuint s=glCreateShader(type);glShaderSource(s,1,&src,NULL);glCompileShader(s);GLint ok=0;glGetShaderiv(s,GL_COMPILE_STATUS,&ok);
+ GLuint s=glCreateShader(type);cfShaderSource(s,src);glCompileShader(s);GLint ok=0;glGetShaderiv(s,GL_COMPILE_STATUS,&ok);
  if(!ok){char log[1024];glGetShaderInfoLog(s,sizeof(log),NULL,log);cfLog("2D shader: %s",log);}
  return s;
 }

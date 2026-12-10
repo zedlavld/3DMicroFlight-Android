@@ -62,3 +62,28 @@ models, textures or airport layouts are used.
 - vegetation by life zone (elevation, towns): spruce-fir and ponderosa pine up high,
   pinyon-juniper and scrub oak, chaparral, desert shrubs and mesquite, cottonwoods
   where the photo is lush, shade trees, pines and (below 800 m) palms in towns
+
+## Graphics quality levels (Android)
+
+`android/shim/quality.c` (all Android-only): Low / Medium / High, High = the Thor look.
+
+| Setting | High | Medium | Low |
+|---|---|---|---|
+| Top image scale / MSAA | 1.0 / 4x | 0.8 / 4x | 0.6 / 2x |
+| Anisotropic filtering cap | 16x | 8x | 4x |
+| 4096 px photo tiles | full | full | 2048 px (top mip skipped) |
+| Trees: all / none beyond | 600 / 2500 m | 400 / 1600 m | 250 / 900 m |
+| Buildings and lidar prisms | 7500 m | 5000 m | 3000 m |
+| Landmark range / near city-light rings | 1.0 / 1.0 | 0.75 / 0.8 | 0.5 / 0.6 |
+
+- First start: guess from `GL_RENDERER`, then the first 10 s of flight benchmark it (frame time; steps
+  down under 50 FPS, up at 58+ FPS) and save `files/quality.txt` (level, benchmarked, user-set, GPU name;
+  a different GPU starts over). Audio & controls has a Graphics row.
+- In flight: ~15 s under 45 FPS steps down one level (saved); `AThermal` status SEVERE steps down (not saved).
+- `files/quality_override.txt` (`level 1`, `scale 0.7`, `msaa 2`, `aniso 8`, `photo 1`, `trees 400 1600`,
+  `buildings 5000`, `landmarks 0.5`, `lights 0.6`) pins the settings for measurements and turns off the automatic changes.
+- Autotests add a `graphics ... GPU ... ms` line per case. Adreno timer queries read low (High: 4-8 ms
+  GPU against 18-21 ms frames), so compare FPS, not GPU ms, across devices.
+- Thor (Dec 9, SR22): High 55 / 54 / 48 FPS at Sedona takeoff / Las Vegas Strip / Las Vegas night (as before the
+  levels: 58 / 55 / 47); Medium and Low 60 FPS everywhere. High sits just over the 16.7 ms budget: 2x MSAA,
+  0.8 scale, no trees and buildings, or fewer lights each alone give 60 FPS.

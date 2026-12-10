@@ -4,10 +4,12 @@
 #include "airport_index.h"
 #ifdef CF_ANDROID
 #define PAUSE_ROWS 9 /* + Button map */
+#define AUDIO_ROWS 7 /* + Graphics */
 #else
+#define AUDIO_ROWS 6
 #define PAUSE_ROWS 8
 #endif
-int menuRows(const AppMenu *m){return m->screen==MENU_TITLE?4+(m->autotestCases>0):m->screen==MENU_SETUP?7:m->screen==MENU_PAUSE?PAUSE_ROWS:m->screen==MENU_BUTTONS?1:m->screen==MENU_EXIT?2:m->screen==MENU_AUDIO?6:(m->screen==MENU_SAVE_SLOTS||m->screen==MENU_LOAD_SLOTS)?4:0;}
+int menuRows(const AppMenu *m){return m->screen==MENU_TITLE?4+(m->autotestCases>0):m->screen==MENU_SETUP?7:m->screen==MENU_PAUSE?PAUSE_ROWS:m->screen==MENU_BUTTONS?1:m->screen==MENU_EXIT?2:m->screen==MENU_AUDIO?AUDIO_ROWS:(m->screen==MENU_SAVE_SLOTS||m->screen==MENU_LOAD_SLOTS)?4:0;}
 int menuRowHeight(const AppMenu *m){return m->screen==MENU_PAUSE?19:25;}
 void menuMove(AppMenu *m,int d){int n=menuRows(m);if(n)m->row=(m->row+d+n)%n;}
 /* v1.1p20: L / R on the airport row jump to the first airport of the previous / next state. */
@@ -20,6 +22,9 @@ void menuAdjust(AppMenu *m,int d){
   else if(m->row==1)m->muted=!m->muted;
   else if(m->row==3){m->deadzone+=d;if(m->deadzone<0)m->deadzone=0;if(m->deadzone>MENU_DEADZONE_MAX)m->deadzone=MENU_DEADZONE_MAX;}
   else if(m->row==4)m->lowerMap=!m->lowerMap;
+#ifdef CF_ANDROID
+  else if(m->row==5)m->quality=(m->quality+d+3)%3;
+#endif
   return;
  }
  if(m->screen!=MENU_SETUP)return;
@@ -56,7 +61,11 @@ int menuAccept(AppMenu *m){
   menuBack(m);
  }else if(m->screen==MENU_AUDIO){
   if(m->row==0)m->volume=(m->volume+1)%6;else if(m->row==1)m->muted=!m->muted;
-  else if(m->row==2)return MENU_CALIBRATE;else if(m->row==3)m->deadzone=(m->deadzone+1)%(MENU_DEADZONE_MAX+1);else if(m->row==4)m->lowerMap=!m->lowerMap;else menuBack(m);
+  else if(m->row==2)return MENU_CALIBRATE;else if(m->row==3)m->deadzone=(m->deadzone+1)%(MENU_DEADZONE_MAX+1);else if(m->row==4)m->lowerMap=!m->lowerMap;
+#ifdef CF_ANDROID
+  else if(m->row==5)m->quality=(m->quality+1)%3;
+#endif
+  else menuBack(m);
  }else if(m->screen==MENU_SAVE_SLOTS||m->screen==MENU_LOAD_SLOTS){
   if(m->row==3){menuBack(m);return MENU_NONE;}
   m->slot=m->row;

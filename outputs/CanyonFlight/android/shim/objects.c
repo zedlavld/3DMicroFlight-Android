@@ -172,7 +172,7 @@ static int buildSphere(MeshVertex *m){
  return k;
 }
 static GLuint compileShader(GLenum type,const char *src){
- GLuint s=glCreateShader(type);glShaderSource(s,1,&src,NULL);glCompileShader(s);GLint ok=0;glGetShaderiv(s,GL_COMPILE_STATUS,&ok);
+ GLuint s=glCreateShader(type);cfShaderSource(s,src);glCompileShader(s);GLint ok=0;glGetShaderiv(s,GL_COMPILE_STATUS,&ok);
  if(!ok){char log[1024];glGetShaderInfoLog(s,sizeof(log),NULL,log);cfLog("objects shader: %s",log);glDeleteShader(s);return 0;}
  return s;
 }

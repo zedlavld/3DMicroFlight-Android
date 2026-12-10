@@ -67,6 +67,7 @@ int BufInfo_Add(C3D_BufInfo *info,const void *data,ptrdiff_t stride,int attribCo
 typedef struct C3D_Tex {
  void *data;u32 size;u16 width,height;GPU_TEXCOLOR fmt;int maxLevel;
  unsigned glName;int dirty,minFilter,magFilter,mipFilter,wrapS,wrapT;int hasMip;struct C3D_Tex *nextLive;
+ int glBase; /* mip levels not uploaded (Android quality: photo tiles) */
 } C3D_Tex;
 static inline u32 C3D_TexCalcLevelSize(u32 size,int level){return size>>(2*level);}
 static inline u32 C3D_TexCalcTotalSize(u32 size,int maxLevel){return (size-C3D_TexCalcLevelSize(size,maxLevel+1))*4/3;}
@@ -114,7 +115,7 @@ void C3D_DrawElements(GPU_Primitive_t primitive,int count,int type,const void *i
 typedef struct {int target;void *colorBuf;} C3D_FrameBuf;
 /* fbo is multisampled (4x); resolveFbo holds the finished single-sample image. */
 typedef struct C3D_RenderTarget {C3D_FrameBuf frameBuf;int width,height;int screen,side,shown;unsigned fbo,color,depth,resolveFbo,resolveColor;int pixelW,pixelH,resolved;
- unsigned resolveTex;struct C3D_Tex *displayTex;} C3D_RenderTarget; /* resolveTex/displayTex: Thor display targets only */
+ unsigned resolveTex;struct C3D_Tex *displayTex;int samples;} C3D_RenderTarget; /* resolveTex/displayTex: Thor display targets only */
 C3D_RenderTarget *C3D_RenderTargetCreate(int width,int height,GPU_COLORBUF colorFmt,int depthFmt);
 void C3D_RenderTargetSetOutput(C3D_RenderTarget *target,gfxScreen_t screen,gfx3dSide_t side,u32 transferFlags);
 void C3D_RenderTargetClear(C3D_RenderTarget *target,int clearBits,u32 clearColor,u32 clearDepth);

@@ -17,6 +17,7 @@
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <GLES3/gl32.h>
+#include <math.h>
 #include <jni.h>
 #include <pthread.h>
 #include <stdarg.h>
@@ -46,7 +47,7 @@ static volatile float bottomScale=1,bottomOffsetX,bottomOffsetY;
 static volatile int overlayActive;
 static uint32_t keyBits,hatBits,triggerBits;
 /* touch_controls.c: single-screen layout and touch flight controls */
-extern float cfPhoneAspect;void cfPhoneInit(const char *dataPath);void cfPhoneGamepadUsed(void);
+extern float cfPhoneAspect;void cfPhoneInit(const char *dataPath);void cfPhoneGamepadUsed(void);void cfPhoneSetDpi(float x,float y);void cfPhoneReset(void);
 int cfPhoneTouch(const AInputEvent *e);void cfPhonePresent(int w,int h,unsigned topFbo,int tw,int th,unsigned bottomFbo,int bw,int bh);
 
 void cfLog(const char *fmt,...){va_list ap;va_start(ap,fmt);__android_log_vprint(ANDROID_LOG_INFO,"3DMicroFlight",fmt,ap);va_end(ap);}
@@ -85,7 +86,7 @@ static void handleAxes(float x,float y,float z,float rz,float hatX,float hatY,fl
 }
 /* Touch in lower-screen image pixels -> 3DS 320x240. */
 static void touchAt(int action,float vx,float vy){
- int inside=vx>=0&&vy>=0&&vx<320&&vy<240;
+ int inside=vx>=0&&vy>=0&&vx<320&&vy<CF_BOTTOM_H; /* the whole lower image, soft keys included */
  if(action==AMOTION_EVENT_ACTION_DOWN||action==AMOTION_EVENT_ACTION_POINTER_DOWN){if(!inside)return;cfInput.touching=1;cfInput.touchPressed=1;}
  if(action==AMOTION_EVENT_ACTION_UP||action==AMOTION_EVENT_ACTION_CANCEL){cfInput.touching=0;return;}
  if(!cfInput.touching&&!cfInput.touchPressed)return;
@@ -132,6 +133,10 @@ JNIEXPORT void JNICALL Java_com_threedmicroflight_app_MainActivity_nativeFontAtl
  unsigned char *p=malloc((size_t)w*h);if(!p)return;(*env)->GetByteArrayRegion(env,alpha,0,w*h,(jbyte*)p);
  (*env)->GetFloatArrayRegion(env,meta,0,6+96,cfFontMeta);cfFontW=w;cfFontH=h;cfFontAtlas=p;
 }
+/* The main display's real density (MainActivity, at start and when the display changes, e.g. a foldable opened). */
+JNIEXPORT void JNICALL Java_com_threedmicroflight_app_MainActivity_nativeDisplayDpi(JNIEnv *env,jclass cls,jfloat x,jfloat y){
+ (void)env;(void)cls;cfPhoneSetDpi(x,y);
+}
 JNIEXPORT jboolean JNICALL Java_com_threedmicroflight_app_MainActivity_nativeKey(JNIEnv *env,jclass cls,jint code,jboolean down){
  (void)env;(void)cls;return handleKey(code,down)?JNI_TRUE:JNI_FALSE;
 }
@@ -144,8 +149,16 @@ static int initEgl(void){
  display=eglGetDisplay(EGL_DEFAULT_DISPLAY);if(!eglInitialize(display,NULL,NULL))return 0;
  const EGLint attribs[]={EGL_RENDERABLE_TYPE,EGL_OPENGL_ES3_BIT,EGL_SURFACE_TYPE,EGL_WINDOW_BIT|EGL_PBUFFER_BIT,EGL_RED_SIZE,8,EGL_GREEN_SIZE,8,EGL_BLUE_SIZE,8,EGL_NONE};
  EGLint n=0;if(!eglChooseConfig(display,attribs,&config,1,&n)||n<1)return 0;
- const EGLint ctx[]={EGL_CONTEXT_MAJOR_VERSION,3,EGL_CONTEXT_MINOR_VERSION,2,EGL_NONE};
- context=eglCreateContext(display,config,EGL_NO_CONTEXT,ctx);if(context==EGL_NO_CONTEXT){cfLog("no GLES 3.2 context");return 0;}
+ /* GLES 3.2 where the device has it, else 3.0 (no geometry-shader night lights).
+    A files/gles30 flag file forces the 3.0 path for testing. */
+ char flag[600];snprintf(flag,sizeof(flag),"%s/gles30",cfDataPath);struct stat st;int force30=stat(flag,&st)==0;
+ if(!force30){const EGLint ctx[]={EGL_CONTEXT_MAJOR_VERSION,3,EGL_CONTEXT_MINOR_VERSION,2,EGL_NONE};
+  context=eglCreateContext(display,config,EGL_NO_CONTEXT,ctx);}
+ if(context!=EGL_NO_CONTEXT)cfGlesMinor=2;
+ else{const EGLint ctx[]={EGL_CONTEXT_CLIENT_VERSION,3,EGL_NONE};
+  context=eglCreateContext(display,config,EGL_NO_CONTEXT,ctx);cfGlesMinor=0;}
+ if(context==EGL_NO_CONTEXT){cfLog("no GLES 3.0 context: 0x%x",eglGetError());return 0;}
+ cfLog("GLES context: 3.%d%s",cfGlesMinor,force30?" (forced by files/gles30)":"");
  const EGLint pb[]={EGL_WIDTH,16,EGL_HEIGHT,16,EGL_NONE};pbuffer=eglCreatePbufferSurface(display,config,pb);
  return 1;
 }
@@ -215,7 +228,11 @@ static void clearBlack(int w,int h){
  glBindFramebuffer(GL_DRAW_FRAMEBUFFER,0);glViewport(0,0,w,h);glDisable(GL_SCISSOR_TEST);glColorMask(1,1,1,1);glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);
 }
 void cfPresent(unsigned topFbo,int tw,int th,unsigned bottomFbo,int bw,int bh){
- int separate=bottomSurface!=EGL_NO_SURFACE&&!(cfPhoneAspect>0);
+ /* A lower-screen surface exists while MainActivity shows the Presentation on a second display;
+    it comes and goes with display hotplug, and the layout follows on the next frame. */
+ static int wasSeparate;
+ int separate=bottomSurface!=EGL_NO_SURFACE;
+ if(separate!=wasSeparate){cfLog("screens: %s",separate?"two (lower screen on the second display)":"one (single-screen layout)");if(separate)cfPhoneReset();wasSeparate=separate;}
  if(topSurface!=EGL_NO_SURFACE&&topFbo){
   makeCurrent(topSurface);EGLint w=0,h=0;eglQuerySurface(display,topSurface,EGL_WIDTH,&w);eglQuerySurface(display,topSurface,EGL_HEIGHT,&h);
   clearBlack(w,h);
