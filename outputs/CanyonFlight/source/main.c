@@ -1325,6 +1325,7 @@ int main(void){
    float stage[4];rendererBuildStages(stage);
    if(autoIndex>=0&&!holdingScenery){float part[7]={total,inputMs,physicsMs,waitMs,drawMs-streamMs-buildMs,streamMs,buildMs};for(int k=0;k<7;k++)caseSum[k]+=part[k];for(int k=0;k<4;k++)caseStage[k]+=stage[k];caseFrames++;}
 #ifdef CF_ANDROID
+   cfQualityScenery(streamMs+buildMs); /* kept out of the low-frame-rate step-down */
    if(total>30&&menu.screen==MENU_FLIGHT&&!holdingScenery){extern void cfLog(const char*,...);
     cfLog("slow frame %.1f ms: input+terrain %.1f physics %.1f draw %.1f (stream %.1f build %.1f, %d parts) end %.1f",total,inputMs,physicsMs,drawMs,streamMs,buildMs,parts,endMs);}
 #endif

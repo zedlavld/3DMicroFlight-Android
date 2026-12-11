@@ -28,6 +28,7 @@ void cfQualitySet(int level);
 /* Once per game frame. frameMs: wall time; gpuMs: GPU time (0 if unknown);
    flying: a normal flight frame (no menu, pause, loading hold or autotest). */
 void cfQualityFrame(float frameMs,float gpuMs,int flying);
+void cfQualityScenery(float ms); /* last frame's scenery stream + build time */
 /* Short notice ("Graphics: Medium (auto)") while it should be shown, else NULL. */
 const char *cfQualityNotice(void);
 /* 1 while files/quality_override.txt pins the settings (measurements). */

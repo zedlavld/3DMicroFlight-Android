@@ -92,12 +92,18 @@ static int thermalStatus(void){
 #define BENCH_TIME 10.f
 #define SLOW_FRAME_MS 22.f /* under ~45 FPS */
 static float benchClock,benchFrame,benchGpu;static int benchFrames,benchRounds,benchWentDown;
-static float secondClock,secondFrame;static int secondFrames,slowSeconds;static double coolUntil,thermalCheck;
+static float secondClock,secondFrame,secondScenery;static int secondFrames,slowSeconds;static double coolUntil,thermalCheck;
 static void change(int to,const char *why,int persist){
  apply(to);char t[80];snprintf(t,sizeof(t),"Graphics: %s (%s)",active.name,why);say(t);
  if(persist)save();coolUntil=now()+30;slowSeconds=0;
 }
+/* CPU time the last frame spent streaming and building scenery parts. A graphics level does not
+   change it (KLAS at night: 27 ms builds, 17-34 ms frames on High and Low alike), so the
+   low-frame-rate step-down judges frames without it. */
+static float sceneryMs;
+void cfQualityScenery(float ms){sceneryMs=ms>0?ms:0;}
 void cfQualityFrame(float frameMs,float gpuMs,int flying){
+ float scenery=sceneryMs;sceneryMs=0;
  if(pinned||level<0||!flying||frameMs<=0||frameMs>250)return;
  double t=now();
  if(!benchmarked&&!userSet){
@@ -120,8 +126,9 @@ void cfQualityFrame(float frameMs,float gpuMs,int flying){
  if(t>=thermalCheck){thermalCheck=t+2;
   int st=thermalStatus(); /* 3 = ATHERMAL_STATUS_SEVERE */
   if(st>=3&&level>CF_QUALITY_LOW&&t>=coolUntil){change(level-1,"device hot",0);coolUntil=t+60;return;}}
- secondClock+=frameMs/1000;secondFrame+=frameMs;secondFrames++;
- if(secondClock>=1){float avg=secondFrame/secondFrames;secondClock=secondFrame=0;secondFrames=0;
+ secondClock+=frameMs/1000;secondFrame+=frameMs>scenery?frameMs-scenery:0;secondScenery+=scenery;secondFrames++;
+ if(secondClock>=1){float avg=secondFrame/secondFrames,avgScenery=secondScenery/secondFrames;secondClock=secondFrame=secondScenery=0;secondFrames=0;
   if(avg>SLOW_FRAME_MS)slowSeconds++;else if(slowSeconds>0)slowSeconds=slowSeconds>2?slowSeconds-2:0;
-  if(slowSeconds>=15&&level>CF_QUALITY_LOW&&t>=coolUntil)change(level-1,"low frame rate",1);}
+  if(slowSeconds>=15&&level>CF_QUALITY_LOW&&t>=coolUntil){
+   cfLog("quality: %.1f ms frames without %.1f ms of scenery building",avg,avgScenery);change(level-1,"low frame rate",1);}}
 }
