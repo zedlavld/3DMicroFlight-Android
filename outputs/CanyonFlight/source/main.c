@@ -65,6 +65,9 @@ void __wrap___system_allocateHeaps(void){
 #include "live_weather.h"
 #include "daylight.h"
 #include "airport_index.h"
+#include "airport_picker.h"
+/* v1.1.2: airports flown from, most recent first (airport_picker.c) */
+#define RECENT_PATH "sdmc:/3ds/3DMicroFlight/recent.txt"
 #define PI 3.14159265359f
 static C2D_TextBuf texts;
 static bool boldLowerText;
@@ -998,6 +1001,92 @@ static void splashScreen(const AppMenu *menu){
 #undef X
  (void)menu;
 }
+/* v1.1.2 airport picker: Search (touch keyboard) / Nearby / Recent / Major on the
+   lower screen, the highlighted airport's details on the top screen. */
+static AirportPicker picker;static int pickerShown;
+#define PICK_ROW_H 17
+#define PICK_KEY_Y 170
+#define PICK_KEY_W (296/13.f)
+static int pickerRows(const AirportPicker *p){return p->tab==PICK_SEARCH?5:9;}
+static int pickerListY(const AirportPicker *p){return p->tab==PICK_SEARCH?78:58;}
+static void pickerKeyName(int r,int k,char *s){
+ if(r==0)snprintf(s,4,"%c",'A'+k);else if(r==1)snprintf(s,4,"%c",'N'+k);
+ else if(k<10)snprintf(s,4,"%c",'0'+k);else snprintf(s,4,"%s",k==10?"SPC":k==11?"DEL":"CLR");
+}
+/* Left-aligned, cut with a dot when wider than w. */
+static void labelClip(float x,float y,float w,float scale,u32 c,const char *str){
+ char buf[96];snprintf(buf,sizeof(buf),"%s",str?str:"");size_t n=strlen(buf);
+ while(n>1&&textWidth(buf,scale)>w){buf[--n]=0;buf[n-1]='.';}
+ label(x,y,scale,c,"%s",buf);
+}
+static void drawAirportPicker(const AirportPicker *p){
+ static const char *tabs[PICK_TABS]={"Search","Nearby","Recent","Major"};
+ u32 dim=C2D_Color32(21,34,47,255),hi=C2D_Color32(32,83,105,255),grey=C2D_Color32(103,116,128,255);
+ rect(0,0,320,BOTTOM_H,black);label(15,10,.48f,white,"CHOOSE AIRPORT");line(14,31,306,31,1,cyan);
+ for(int t=0;t<PICK_TABS;t++){rect(12+t*74,35,72,18,t==p->tab?hi:dim);labelFit(12+t*74,37,72,.34f,t==p->tab?yellow:white,tabs[t]);}
+ if(p->tab==PICK_SEARCH){
+  rect(12,57,296,18,C2D_Color32(6,10,15,255));line(12,75,308,75,1,cyan);
+  if(p->query[0]){label(17,59,.36f,white,"%s_",p->query);labelRight(304,60,.29f,cyan,"%d found",p->total);}
+  else label(17,60,.29f,grey,"Type a code, a name word or a state (CA)");
+ }
+ int rows=pickerRows(p),y0=pickerListY(p);
+ for(int r=0;r<rows;r++){
+  int k=p->scroll+r;if(k>=p->count)break;
+  const Airport *a=&airports[p->results[k]];float y=y0+r*PICK_ROW_H;
+  rect(12,y,294,PICK_ROW_H-1,k==p->selected?hi:dim);
+  label(16,y+2,.33f,k==p->selected?yellow:white,"%s",a->id);
+  char right[24];
+  if(p->tab==PICK_NEARBY)snprintf(right,sizeof(right),"%s  %.0f nm",a->state?a->state:"",p->distanceNm[k]);
+  else snprintf(right,sizeof(right),"%s",a->state?a->state:"");
+  float rw=textWidth(right,.30f);labelRight(302,y+3,.30f,cyan,"%s",right);
+  labelClip(60,y+2,302-rw-8-60,.33f,white,a->name);
+ }
+ if(p->count>rows){float h=rows*PICK_ROW_H-1,th=fmaxf(8,h*rows/p->count);
+  rect(308,y0,3,h,dim);rect(308,y0+(h-th)*p->scroll/(p->count-rows),3,th,cyan);}
+ if(!p->count){
+  const char *why=p->tab==PICK_SEARCH?(p->query[0]?"No airport matches.":"Results appear as you type."):
+   p->tab==PICK_RECENT?"No recent airports yet - they appear after a flight.":"Nothing here.";
+  label(18,y0+4,.30f,grey,"%s",why);
+ }
+ if(p->tab==PICK_SEARCH){
+  for(int r=0;r<3;r++)for(int k=0;k<13;k++){
+   float x=12+k*PICK_KEY_W,y=PICK_KEY_Y+r*19;char s[4];pickerKeyName(r,k,s);
+   rect(x+1,y,PICK_KEY_W-2,18,C2D_Color32(44,62,80,255));labelFit(x+1,y+3,PICK_KEY_W-2,.32f,white,s);
+  }
+  label(15,229+BOTTOM_H-240,.27f,white,"A: choose  B: back  X: delete  L/R: page  Left/Right: tab");
+ }else{
+  label(15,214+BOTTOM_H-240,.30f,cyan,"Up/Down: airport   Left/Right: tab   L/R: page");
+  label(15,229+BOTTOM_H-240,.27f,white,"A / touch again: choose   B: back   Y: nearby");
+ }
+}
+/* Returns 1 when the touch was on the row already highlighted: choose it. */
+static int pickerTouch(AirportPicker *p,int x,int y){
+ if(x<12||x>=308)return 0;
+ if(y>=35&&y<53){pickerSetTab(p,(x-12)/74);return 0;}
+ int rows=pickerRows(p),y0=pickerListY(p);
+ if(y>=y0&&y<y0+rows*PICK_ROW_H){int k=p->scroll+(y-y0)/PICK_ROW_H;
+  if(k<p->count){if(k==p->selected)return 1;pickerMove(p,k-p->selected,rows);}return 0;}
+ if(p->tab==PICK_SEARCH&&y>=PICK_KEY_Y&&y<PICK_KEY_Y+3*19){
+  int r=(y-PICK_KEY_Y)/19,k=(int)((x-12)/PICK_KEY_W);if(k>12)k=12;
+  if(r==0)pickerType(p,'A'+k);else if(r==1)pickerType(p,'N'+k);
+  else if(k<10)pickerType(p,'0'+k);else if(k==10)pickerType(p,' ');else if(k==11)pickerBackspace(p);else pickerClear(p);
+ }
+ return 0;
+}
+/* Top screen: the highlighted airport. */
+static void pickerPreview(const AirportPicker *p){
+ static const char *cls[]={"Large airport","Medium airport","Small airport"};
+ int i=pickerChoice(p);
+ rect(0,146,400,94,C2D_Color32(10,24,42,255));line(0,147,400,147,2,cyan);
+ if(i<0){label(20,160,.42f,white,"No airport highlighted");return;}
+ const Airport *a=&airports[i];int c=a->cls<0||a->cls>2?2:a->cls;
+ label(20,152,.62f,yellow,"%s",a->id);labelClip(108,157,280,.42f,white,a->name);
+ label(20,182,.36f,cyan,"%s%s%s",a->state?a->state:"",a->state?"   ":"",cls[c]);
+ label(20,200,.36f,white,"Runway %s / %s   %.0f x %.0f ft   heading %03.0f",a->le?a->le:"",a->he?a->he:"",a->length*3.2808f,a->width*3.2808f,a->heading);
+ label(20,218,.36f,white,"Field elevation %.0f ft",a->elevation*3.2808f);
+}
+static void openAirportPicker(int current){pickerOpen(&picker,current);pickerShown=1;pickerMove(&picker,0,pickerRows(&picker));}
+
 static void drawAppMenu(const AppMenu *m,const char *notice){
  static const char *weatherNames[]={"Clear / calm","Clouds / breeze","Storm / gusts","Varied by airport","Real-time (METAR)","Snow"};
  const char *title=m->screen==MENU_TITLE?"WELCOME ABOARD":m->screen==MENU_SETUP?"PLAN YOUR FLIGHT":m->screen==MENU_PAUSE?"FLIGHT PAUSED":m->screen==MENU_SAVE_SLOTS?"SAVE FLIGHT - CHOOSE SLOT":m->screen==MENU_LOAD_SLOTS?"LOAD FLIGHT - CHOOSE SLOT":m->screen==MENU_AUDIO?"AUDIO & CONTROLS":m->screen==MENU_BUTTONS?"BUTTON MAP":"EXIT 3DMICROFLIGHT?";
@@ -1062,7 +1151,7 @@ static void drawAppMenu(const AppMenu *m,const char *notice){
  if(m->screen==MENU_SAVE_SLOTS)label(16,149,.30f,yellow,"Selecting a used slot replaces that save.");
  if(m->screen==MENU_EXIT){label(16,101,.33f,yellow,"Unsaved flight changes will be lost.");label(16,117,.3f,white,"Cancel, then Save flight to keep progress.");}
  if(notice[0])label(15,194+BOTTOM_H-240,.29f,yellow,"%s",notice);
- if(m->screen==MENU_SETUP&&m->row==1)label(15,214+BOTTOM_H-240,.30f,cyan,"D-pad: airport   L / R: state   Y: nearest");   /* v1.1p20 */
+ if(m->screen==MENU_SETUP&&m->row==1)label(15,214+BOTTOM_H-240,.30f,cyan,"A: find airport  D-pad: next  L/R: state  Y: nearest");   /* v1.1.2 */
  else label(15,214+BOTTOM_H-240,.30f,cyan,"D-pad: select / change    A: confirm");label(15,229+BOTTOM_H-240,.27f,white,"Touch: select    B: back    START: menu");
 }
 
@@ -1083,6 +1172,7 @@ int main(void){
  mkdir("sdmc:/3ds",0777);mkdir("sdmc:/3ds/3DMicroFlight",0777);migrateOldFolder();
  /* v1.1p20: every flyable US runway, before saves and the autotest script name them */
  airportsLoad(AIRPORTS_FLY_PATH);
+ pickerRecentLoad(RECENT_PATH); /* v1.1.2 */
  int extendedInput=R_SUCCEEDED(irrstInit());
  u32 previousExtended=0;view=(View){0};resetView(&view);
  texturedReady=initAircraftRenderer();
@@ -1165,6 +1255,27 @@ int main(void){
 #endif
   aircraftNotice=fmaxf(0,aircraftNotice-elapsed);gearNotice=fmaxf(0,gearNotice-elapsed);
   if(frameProfile.sum>0)fps=frameProfile.count*1000/frameProfile.sum;
+  /* v1.1.2: the airport picker takes every button and touch while it is open */
+  if(pickerShown){
+   if(menu.screen!=MENU_SETUP)pickerShown=0;
+   else{
+    int rows=pickerRows(&picker),choose=0;
+    if(down&(KEY_B|KEY_START))pickerShown=0;
+    if(down&KEY_DUP)pickerMove(&picker,-1,rows);
+    if(down&KEY_DDOWN)pickerMove(&picker,1,rows);
+    if(down&KEY_DLEFT)pickerSetTab(&picker,picker.tab-1);
+    if(down&KEY_DRIGHT)pickerSetTab(&picker,picker.tab+1);
+    if(down&KEY_L)pickerMove(&picker,-pickerRows(&picker),pickerRows(&picker));
+    if(down&KEY_R)pickerMove(&picker,pickerRows(&picker),pickerRows(&picker));
+    if(down&KEY_X)pickerBackspace(&picker);
+    if(down&KEY_Y)pickerSetTab(&picker,PICK_NEARBY);
+    if(down&KEY_A)choose=1;
+    if((down&KEY_TOUCH)&&pickerShown){touchPosition t;hidTouchRead(&t);choose|=pickerTouch(&picker,t.px,t.py);}
+    pickerMove(&picker,0,pickerRows(&picker));
+    if(choose&&pickerShown){int i=pickerChoice(&picker);if(i>=0){menu.airport=i;pickerShown=0;}}
+    down&=~(u32)(KEY_B|KEY_START|KEY_A|KEY_X|KEY_Y|KEY_L|KEY_R|KEY_DUP|KEY_DDOWN|KEY_DLEFT|KEY_DRIGHT|KEY_TOUCH);
+   }
+  }
   int menuWasOpen=menu.screen!=MENU_FLIGHT;
   if((down&KEY_START)||(down&KEY_B&&menuWasOpen)){
    if(menu.screen==MENU_FLIGHT){menu.aircraft=s.aircraft;menu.airport=s.airport;menu.phase=s.startPhase;menu.weather=weatherMenuIndex(s.weather);}
@@ -1180,10 +1291,11 @@ int main(void){
     if(down&KEY_L)menuAdjustGroup(&menu,-1);
     if(down&KEY_R)menuAdjustGroup(&menu,1);
     if((down&KEY_Y)&&menu.screen==MENU_SETUP&&menu.row==1){int near=airportNearest(s.pos.x,s.pos.y,0);if(near>=0)menu.airport=near;}
-    if(down&KEY_A)action=menuAccept(&menu);
+    if(down&KEY_A){if(menu.screen==MENU_SETUP&&menu.row==1)openAirportPicker(menu.airport);else action=menuAccept(&menu);}
     if(down&KEY_TOUCH){touchPosition t;hidTouchRead(&t);int row=(t.py-38)/menuRowHeight(&menu);
      if(t.py>=38&&t.py<38+menuRowHeight(&menu)*menuRows(&menu)&&t.px>=12&&t.px<308){
-      menu.row=row;if(menu.screen==MENU_SETUP&&row<5)menuAdjust(&menu,t.px<160?-1:1);else action=menuAccept(&menu);
+      menu.row=row;if(menu.screen==MENU_SETUP&&row==1&&t.px>=70&&t.px<250)openAirportPicker(menu.airport); /* v1.1.2: the ends still step */
+      else if(menu.screen==MENU_SETUP&&row<5)menuAdjust(&menu,t.px<160?-1:1);else action=menuAccept(&menu);
      }
     }
    }
@@ -1201,6 +1313,7 @@ int main(void){
     else if(action==MENU_START_FLIGHT){
      /* VARIED keeps the flight's seed when it already had one, else a new one. */
      int weather=weatherFromMenu(menu.weather,s.weather,(unsigned)osGetTime());
+     if(autoIndex<0)pickerRecentAdd(RECENT_PATH,menu.airport); /* v1.1.2 */
      resetFlightPhase(&s,menu.aircraft,menu.airport,menu.phase);setWeather(&s,weather);daylightSet(timeSettingHours(menu.timeOfDay));resetView(&view);beginSceneryHold();
      menu.screen=MENU_FLIGHT;paused=0;menuNotice[0]=0;
     }else if(loadFlightState(savePaths[menu.slot],&s,&view)){beginSceneryHold();
@@ -1312,11 +1425,12 @@ int main(void){
   C2D_SceneBegin(target);C2D_Prepare();
   C3D_DepthTest(false,GPU_ALWAYS,GPU_WRITE_COLOR);
   if(title)splashScreen(&menu);else scenery(&s,paused||menu.screen!=MENU_FLIGHT);
+  if(pickerShown)pickerPreview(&picker);
   if(!title&&(paused||menu.screen!=MENU_FLIGHT)){label(160,35,.6f,yellow,"PAUSED");label(7,55,.36f,white,"CPU %.1f ms  GPU %.1f ms",C3D_GetProcessingTime(),C3D_GetDrawingTime());label(7,91,.30f,white,"%.1f FPS | p95 %.1f ms | worst %.1f ms | %d long frames",fps,frameStats.p95Ms,frameStats.maxMs,spikeTotal);if(!view.exterior&&texturedReady){CockpitRenderStats stats=cockpitRenderStats();label(7,67,.30f,cyan,"VC %d fixed + %d live | %.1f KiB updated",stats.fixedTriangles,stats.liveTriangles,stats.uploadBytes/1024.f);}}
   if(!extendedInput)label(6,197,.4f,yellow,"C-STICK / ZL / ZR UNAVAILABLE");
   }
   C2D_SceneBegin(bottom);boldLowerText=true;
-  if(menu.screen==MENU_FLIGHT){if(apPanelOpen){drawApPanel(&s);drawSoftkeys();}else attitude(&s,fps,paused);}else drawAppMenu(&menu,menuNotice);
+  if(menu.screen==MENU_FLIGHT){if(apPanelOpen){drawApPanel(&s);drawSoftkeys();}else attitude(&s,fps,paused);}else if(pickerShown)drawAirportPicker(&picker);else drawAppMenu(&menu,menuNotice);
   drawMs=msSince(&frameMark);
   C3D_FrameEnd(0);
   endMs=msSince(&frameMark);
