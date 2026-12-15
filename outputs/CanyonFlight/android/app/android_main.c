@@ -54,7 +54,18 @@ void cfLog(const char *fmt,...){va_list ap;va_start(ap,fmt);__android_log_vprint
 
 /* Offscreen image sizes: 4.5x the 3DS top screen; the lower screen fills the
    Thor's 1240 x 1080 lower panel (320 x CF_BOTTOM_H in 3DS pixels). */
-void cfScreenPixels(int screen,int *w,int *h){if(screen==GFX_BOTTOM){*w=1240;*h=1080;}else{*w=1920;*h=1080;}}
+int cfPhoneShownPixels(int lower,int *w,int *h);
+/* Image sizes before the quality scale: the Thor's screens (1920 x 1080 top, 1240 x 1080 panel).
+   With one screen (phones, tablets) no bigger than the box each is shown in, so a 7 in tablet
+   does not draw a 1920 x 1080 view and a 1240 x 1080 panel to show them at 1000 and 280 px wide.
+   Same aspect; widths in steps of 16 px so the panel box (which follows this aspect) cannot make
+   it change every frame. */
+void cfScreenPixels(int screen,int *w,int *h){
+ int fw=screen==GFX_BOTTOM?1240:1920,fh=1080,sw,sh;*w=fw;*h=fh;
+ if(bottomSurface!=EGL_NO_SURFACE||!cfPhoneShownPixels(screen==GFX_BOTTOM,&sw,&sh))return;
+ float s=fmaxf((float)sw/fw,(float)sh/fh);if(s>=1)return;
+ int nw=((int)(fw*s)+15)&~15;if(nw<64)nw=64;*w=nw;*h=((int)((float)nw*fh/fw+1))&~1;
+}
 
 /* ------------------------------------------------------------------ input */
 static uint32_t keyBit(int32_t code){
@@ -256,6 +267,18 @@ void cfPresent(unsigned topFbo,int tw,int th,unsigned bottomFbo,int bw,int bh){
 
 /* ------------------------------------------------------------------ entry */
 void android_main(struct android_app *state){
+ /* The game (cf_main and its statics) runs once per process. When Android keeps the process and
+    makes a new activity (after Exit, a back gesture, or a task relaunch), MainActivity.java sends it
+    through RestartActivity to a fresh process; this second native thread only waits for that and
+    leaves the old game's globals alone. */
+ static int gameStarted;
+ if(gameStarted){
+  cfLog("activity reopened in a used process: restarting the app");
+  while(!state->destroyRequested){int events;struct android_poll_source *source;
+   if(ALooper_pollOnce(200,NULL,&events,(void**)&source)>=0&&source)source->process(state,source);}
+  return;
+ }
+ gameStarted=1;
  app=state;app->onAppCmd=onCommand;app->onInputEvent=onInput;
  const char *base=app->activity->externalDataPath?app->activity->externalDataPath:app->activity->internalDataPath;
  snprintf(cfDataPath,sizeof(cfDataPath),"%s",base?base:"/sdcard/3DMicroFlight");mkdir(cfDataPath,0777);

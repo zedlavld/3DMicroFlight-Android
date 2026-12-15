@@ -9,6 +9,7 @@ lower 48). The streamed tiles go into the app's data folder:
       elevfine/h_<x>_<y>.bin                  Thor 8 m elevation
       objects/o_<x>_<y>.bin                   Thor trees and buildings
       ground_us4000.bin                       v35.14 photo ground colour beyond the tiles
+      airports_fly.bin, airports_us.bin       v1.1p20 flyable runways and map airports
 
     python -P outputs/CanyonFlight/tools/push_android_data.py [scenery dir]
         [--only stream32|elevation36|elevfine|objects] [--install apk] [--clean-old]
@@ -74,7 +75,7 @@ def link(source, target):
     return 1
 
 
-def merge_tree(src, thor_fine, aznv=None):
+def merge_tree(src, thor_fine, aznv=None, MERGED=MERGED):
     """Hard-link the Arizona/Nevada tiles, the 3DS West tree and the Thor fine tiles into
     MERGED (later ones win: Thor over West over Arizona/Nevada)."""
     MERGED.mkdir(parents=True, exist_ok=True)
@@ -115,7 +116,7 @@ def merge_tree(src, thor_fine, aznv=None):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('scenery', nargs='?', default=str(DEFAULT))
-    ap.add_argument('--only', choices=['stream32', 'elevation36', 'elevfine', 'objects', 'ground'])
+    ap.add_argument('--only', choices=['stream32', 'elevation36', 'elevfine', 'objects', 'ground', 'airports'])
     ap.add_argument('--install', help='also install this APK first')
     ap.add_argument('--clean-old', action='store_true', help='remove the pre-v35 flat stream32 files and elevation32 on the Thor')
     ap.add_argument('--thor-fine', default='$CF_DATA/stream_thor',
@@ -124,6 +125,11 @@ def main():
                     help='8 m elevation tiles (tools/build_thor_elevation.py) for scenery/elevfine; "" to skip')
     ap.add_argument('--thor-objects', default='$CF_DATA/objects_thor',
                     help='trees and buildings (tools/build_thor_objects.py) for scenery/objects; "" to skip')
+    ap.add_argument('--airports', default='$CF_DATA/airports_us',
+                    help='folder with airports_fly.bin and airports_us.bin (tools/build_us_runways.py)')
+    ap.add_argument('--merged', default=str(MERGED),
+                    help='merged tree of hard links to push (one per sharp-tile set: the Thor 4096 px set uses the default;\n'
+                         'a device given --thor-fine $CF_DATA/stream_thor2048 needs its own, e.g. $CF_DATA/tablet_stream32)')
     a = ap.parse_args()
     devices = [l.split()[0] for l in adb('devices').splitlines()[1:] if l.strip().endswith('device')]
     if len(devices) != 1:
@@ -136,6 +142,12 @@ def main():
         adb('shell', f'find {REMOTE}/stream32 -maxdepth 1 -type f -name "*.cft" -delete; rm -rf {REMOTE}/elevation32')
     src = Path(a.scenery)
     ground = Path(__file__).resolve().parent.parent / 'sdcard' / 'ground_us4000.bin'
+    # v1.1p20 airport lists: every flyable runway (picker, autotest, saves) and the map's airports.
+    # Without airports_fly.bin only the compiled Arizona/Nevada airports exist.
+    airports = [Path(a.airports) / n for n in ('airports_fly.bin', 'airports_us.bin')]
+    if a.only in (None, 'airports') and all(f.is_file() for f in airports):
+        print('pushing airports_fly.bin and airports_us.bin ...', flush=True)
+        push(*map(str, airports), REMOTE + '/')
     if a.only in (None, 'ground') and ground.is_file():
         print('pushing ground_us4000.bin ...', flush=True)
         push(str(ground), REMOTE + '/')
@@ -147,11 +159,12 @@ def main():
     if a.only in (None, 'stream32'):
         part = src / 'stream32'
         if not part.is_dir(): sys.exit(f'missing {part}')
-        merge_tree(part, Path(a.thor_fine) if a.thor_fine else None, AZNV)
-        folders = sorted(p for p in MERGED.iterdir() if p.is_dir())
+        MERGED_DIR = Path(a.merged)
+        merge_tree(part, Path(a.thor_fine) if a.thor_fine else None, AZNV, MERGED_DIR)
+        folders = sorted(p for p in MERGED_DIR.iterdir() if p.is_dir())
         print(f'pushing stream32 ({len(folders)} folders) ...', flush=True)
         adb('shell', 'mkdir', '-p', f'{REMOTE}/stream32'); time.sleep(1)
-        for f in sorted(p for p in MERGED.iterdir() if p.is_file()):
+        for f in sorted(p for p in MERGED_DIR.iterdir() if p.is_file()):
             push(str(f), REMOTE + '/stream32/')
         for i, folder in enumerate(folders):
             push(str(folder), REMOTE + '/stream32/')
@@ -171,6 +184,9 @@ def main():
         adb('shell', 'mkdir', '-p', f'{REMOTE}/objects'); time.sleep(1)
         for i in range(0, len(files), 200):
             push(*[str(f) for f in files[i:i + 200]], REMOTE + '/objects/')
+    # adb makes the folders as the shell user (2770): Android 16 keeps the app out of them
+    # (the Thor's Android 13 did not), so the game saw no tiles. Open them for reading.
+    adb('shell', f'find {REMOTE} -type d -exec chmod 2775 {{}} +')
     print(adb('shell', 'du', '-sh', REMOTE).strip())
 
 

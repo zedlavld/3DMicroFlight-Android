@@ -14,12 +14,16 @@
 #include "f16_aero.h"
 #include "platform.h"
 #include "daylight.h"
+#include "cf_quality.h" /* glass pixel scale, MSAA and redraw rate per graphics level */
 #define PI 3.14159265359f
 #define H 480.f
-#define PIXEL_SCALE 2
 
 static C3D_RenderTarget *targets[GLASS_COUNT];static int targetW[GLASS_COUNT];
-static int targetStyle=-1,failed;static C2D_TextBuf texts;
+static int targetStyle=-1,failed;
+static float targetScale[GLASS_COUNT]; /* image pixels per unit when made (quality: 2 on High, 0.75 on Very low) */
+/* Seconds since the last redraw passes 1/glassHz (0: every frame). */
+static int glassDue(double *last){float hz=cfQuality()->glassHz;if(hz<=0)return 1;double t=osGetTime()/1000.0;if(t-*last<1/hz&&t>=*last)return 0;*last=t;return 1;}
+static C2D_TextBuf texts;
 static ApPanel ap;static int apValid;
 void glassSetAutopilot(const ApPanel *panel){if(panel){ap=*panel;apValid=1;}}
 
@@ -337,18 +341,20 @@ static void drawMfd(const Flight *s,float W){
 
 /* ------------------------------------------------------------- targets */
 static int ensureTarget(int i,float aspect){
- int w=(int)roundf(H*aspect);if(targets[i]&&targetW[i]==w)return 1;
- targets[i]=cfDisplayTargetCreate(w,(int)H,w*PIXEL_SCALE,(int)H*PIXEL_SCALE);targetW[i]=w;
+ int w=(int)roundf(H*aspect);float scale=cfQuality()->glassScale;if(targets[i]&&targetW[i]==w&&targetScale[i]==scale)return 1;
+ targetScale[i]=scale;
+ targets[i]=cfDisplayTargetCreate(w,(int)H,(int)(w*scale),(int)(H*scale));targetW[i]=w;
  if(!targets[i]){failed=1;cfLog("glass: display target failed");return 0;}
  if(!texts)texts=C2D_TextBufNew(8192);
  return 1;
 }
 static int ensureTargets(int style){
  if(failed)return 0;
- if(targetStyle==style&&targets[0])return 1;
+ float scale=cfQuality()->glassScale;
+ if(targetStyle==style&&targets[0]&&targetScale[0]==scale)return 1;
  float aspect=glassAspect(style);int w=(int)roundf(H*aspect);
- for(int i=0;i<GLASS_BOTTOM;i++)if(!targets[i]||targetW[i]!=w){
-  targets[i]=cfDisplayTargetCreate(w,(int)H,w*PIXEL_SCALE,(int)H*PIXEL_SCALE);targetW[i]=w;
+ for(int i=0;i<GLASS_BOTTOM;i++)if(!targets[i]||targetW[i]!=w||targetScale[i]!=scale){
+  targetScale[i]=scale;targets[i]=cfDisplayTargetCreate(w,(int)H,(int)(w*scale),(int)(H*scale));targetW[i]=w;
   if(!targets[i]){failed=1;cfLog("glass: display target failed");return 0;}
  }
  if(!texts)texts=C2D_TextBufNew(8192);
@@ -357,6 +363,7 @@ static int ensureTargets(int style){
 int glassRender(const Flight *s){
  int style=aircraft[s->aircraft].cockpitStyle;
  if(!ensureTargets(style))return 0;
+ static double last;if(!glassDue(&last))return 1; /* the textures keep the last picture */
  C3D_RenderTarget *was=cfCurrentTarget();
  C3D_DepthTest(false,GPU_ALWAYS,GPU_WRITE_COLOR);
  for(int i=0;i<GLASS_BOTTOM;i++){
@@ -373,6 +380,7 @@ int glassRenderBottom(const Flight *s,float aspect){
  static u64 lastMs;u64 now=osGetTime();
  if(failed||!ensureTarget(GLASS_BOTTOM,aspect))return 0;
  if(lastMs==now)return 1;lastMs=now;
+ static double last;if(!glassDue(&last))return 1;
  C3D_RenderTarget *was=cfCurrentTarget();
  C3D_DepthTest(false,GPU_ALWAYS,GPU_WRITE_COLOR);
  C2D_TextBufClear(texts);C3D_RenderTargetClear(targets[GLASS_BOTTOM],C3D_CLEAR_ALL,0x000000FF,0);

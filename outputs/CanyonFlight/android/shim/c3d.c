@@ -666,7 +666,7 @@ void C3D_RenderTargetSetOutput(C3D_RenderTarget *target,gfxScreen_t screen,gfx3d
 C3D_RenderTarget *cfDisplayTargetCreate(int logicalW,int logicalH,int pixelW,int pixelH){
  C3D_RenderTarget *t=calloc(1,sizeof(*t));if(!t)return NULL;
  t->width=logicalW;t->height=logicalH;t->frameBuf.colorBuf=t;t->screen=CF_SCREEN_DISPLAY;
- allocateTargetSized(t,pixelW,pixelH);
+ t->samples=cfQuality()->glassSamples;allocateTargetSized(t,pixelW,pixelH);
  t->displayTex=calloc(1,sizeof(C3D_Tex));if(t->displayTex){t->displayTex->glName=t->resolveTex;t->displayTex->width=pixelW;t->displayTex->height=pixelH;}
  glBindFramebuffer(GL_FRAMEBUFFER,current&&current->fbo?current->fbo:0);
  return t;
@@ -713,8 +713,8 @@ static void gpuTimerBegin(void){
 }
 static void gpuTimerEnd(void){if(!gpuQueryOpen)return;glEndQuery(GL_TIME_ELAPSED_Q);gpuQueryOpen=0;gpuQueryState[gpuQueryNext]=1;gpuQueryNext=(gpuQueryNext+1)%GPU_QUERIES;}
 bool C3D_FrameBegin(u8 flags){(void)flags;frameStartTick=svcGetSystemTick();
- for(int i=0;i<targetCount;i++){C3D_RenderTarget *t=targets[i];if(t->screen!=GFX_TOP||!t->fbo)continue;int w,h,n;targetWanted(t,&w,&h,&n);
-  if(w!=t->pixelW||h!=t->pixelH||n!=t->samples){if(current==t){cfC2DFlush();current=NULL;cfC2DTargetChanged();}freeTarget(t);t->samples=n;allocateTargetSized(t,w,h);glBindFramebuffer(GL_FRAMEBUFFER,0);cfLog("top image %dx%d, %dx MSAA",w,h,n);}}
+ for(int i=0;i<targetCount;i++){C3D_RenderTarget *t=targets[i];if((t->screen!=GFX_TOP&&t->screen!=GFX_BOTTOM)||!t->fbo)continue;int w,h,n;targetWanted(t,&w,&h,&n);
+  if(w!=t->pixelW||h!=t->pixelH||n!=t->samples){if(current==t){cfC2DFlush();current=NULL;cfC2DTargetChanged();}freeTarget(t);t->samples=n;allocateTargetSized(t,w,h);glBindFramebuffer(GL_FRAMEBUFFER,0);cfLog("%s image %dx%d, %dx MSAA",t->screen==GFX_TOP?"top":"panel",w,h,n);}}
  gpuTimerBegin();if(lastFrameEndTick){double g=(frameStartTick-lastFrameEndTick)/1e6;if(g>gapMax)gapMax=g;}vboOffset=STREAM_VBO_BYTES;iboOffset=STREAM_IBO_BYTES;return true;}
 void C3D_FrameSplit(u8 flags){(void)flags;cfC2DFlush();}
 void C3D_DepthMap(bool bIsZBuffer,float zScale,float zOffset){(void)bIsZBuffer;(void)zScale;(void)zOffset;}

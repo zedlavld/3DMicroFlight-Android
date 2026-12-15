@@ -1,0 +1,48 @@
+# 3DMicroFlight Android long test: tools/android_soak_test.py pushes this as autotest.txt.
+# name aircraft airport stage view[@look][+hour][:weather] render warmup_s interval_s shots [destination[/options]]
+# Seven parts, light to demanding; the part is the name's first letter. About 2 h on a mid-range tablet.
+#
+# Part A: light - small desert airports, daytime, clear (warm-up)
+a01_sez_sr22_climb_noon      SR22 KSEZ CLIMB   ext+12          0 20 10 6
+a02_gcn_sr22_cruise_ckpt     SR22 KGCN CRUISE  cockpit+9.5     0 20 10 6
+a03_flg_sr22_takeoff_dawn    SR22 KFLG TAKEOFF ext+6.5         0 15 10 6
+a04_pga_sf50_cruise_cloud    SF50 KPGA CRUISE  ext+14:cloud    0 20 10 6
+#
+# Part B: demanding - big cities by day (photo tiles, buildings, landmarks)
+b01_phx_sf50_climb_day       SF50 KPHX CLIMB    ext+11         0 25 10 8
+b02_las_b737_takeoff_day     B737 KLAS TAKEOFF  ext+15         0 25 10 8
+b03_lax_a321_approach_cloud  A321 KLAX APPROACH ext+13:cloud   0 25 10 8
+b04_sfo_sr22_cruise_ckpt     SR22 KSFO CRUISE   cockpit@30/-10+10 0 25 10 8
+b05_ord_b737_climb_day       B737 KORD CLIMB    ext+12         0 25 10 8
+b06_lga_a321_approach_day    A321 KLGA APPROACH ext+16         0 25 10 8
+#
+# Part C: demanding - dusk, night and dawn over cities (night lights, lit buildings)
+c01_las_sf50_climb_night     SF50 KLAS CLIMB    ext+22         0 25 10 8
+c02_phx_sr22_cruise_night    SR22 KPHX CRUISE   cockpit+21     0 25 10 8
+c03_jfk_a321_approach_night  A321 KJFK APPROACH ext+20.5       0 25 10 8
+c04_ord_b737_takeoff_ncloud  B737 KORD TAKEOFF  ext+23:cloud   0 25 10 8
+c05_lax_sf50_cruise_late     SF50 KLAX CRUISE   ext+1          0 25 10 8
+c06_sea_sr22_approach_dusk   SR22 KSEA APPROACH ext+17.5:cloud 0 25 10 8
+c07_den_sf50_climb_dawn      SF50 KDEN CLIMB    ext+6          0 25 10 8
+#
+# Part D: weather - storm, snow, varied, live
+d01_dfw_b737_climb_storm     B737 KDFW CLIMB    ext+15:storm   0 25 10 8
+d02_msp_sr22_approach_snow   SR22 KMSP APPROACH ext+12:snow    0 25 10 8
+d03_den_sf50_cruise_snow_ck  SF50 KDEN CRUISE   cockpit+10:snow 0 25 10 8
+d04_slc_sf50_climb_varied    SF50 KSLC CLIMB    ext+14:varied7 0 25 10 8
+d05_atl_a321_approach_var    A321 KATL APPROACH ext+18:varied42 0 25 10 8
+d06_mia_b737_cruise_nstorm   B737 KMIA CRUISE   ext+21:storm   0 25 10 8
+d07_sfo_sr22_climb_live      SR22 KSFO CLIMB    ext+12:live    0 25 10 8
+#
+# Part E: light - flight manoeuvres (physics, little scenery work)
+e01_lsv_f16_pull             F16  KLSV CRUISE   ext+12         0 5 2 10 PULL
+e02_lsv_f16_roll             F16  KLSV CRUISE   ext+12         0 5 2 10 ROLL
+e03_sez_sr22_stall           SR22 KSEZ CRUISE   ext+12         0 5 2 15 STALL
+e04_phx_sf50_goaround        SF50 KPHX APPROACH ext+12         0 5 2 15 GOAROUND
+#
+# Part F: long autopilot routes with landing (streaming over distance, time of day passing)
+f01_tus_phx_sf50_land        SF50 KTUS TAKEOFF  ext+17         0 5 30 60 KPHX/LAND
+f02_las_phx_b737_fl250       B737 KLAS TAKEOFF  ext+20         0 5 30 40 KPHX/FL250
+#
+# Part G: heat soak - 20 min holding over Las Vegas at night (the heaviest scene)
+g01_las_sf50_hold_night      SF50 KLAS CRUISE   ext+22         0 5 30 40 HOLD

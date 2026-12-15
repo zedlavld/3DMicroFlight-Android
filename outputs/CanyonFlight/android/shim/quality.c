@@ -12,9 +12,13 @@
 /* High = the Thor look (1920x1080, 4x MSAA, 16x AF, full photo tiles, objects
    to 7.5 km). Measured costs and screenshots: android-quality.md (notes). */
 static const CfQualitySettings table[CF_QUALITY_LEVELS]={
- {"Low",   .60f,2, 4.f,1,250,900, 3000,.5f,.6f},
- {"Medium",.80f,4, 8.f,0,400,1600,5000,.75f,.8f},
- {"High",  1.f, 4,16.f,0,600,2500,7500,1.f,1.f},
+ /* Very low: half-size view without MSAA, no trees, buildings to 500 m, fewer landmarks and lights.
+    Last three: cockpit glass pixel scale, MSAA, redraws per second (Low/Very low: the glass
+    PFD/MFD cost 52 ms of CPU per frame on a Mali-G57 tablet when redrawn every frame). */
+ {"Very low",.50f,1,2.f,1,0,1,  500,.35f,.4f,.75f,1,10},
+ {"Low",   .60f,2, 4.f,1,250,900, 3000,.5f,.6f,1.f,1,15},
+ {"Medium",.80f,4, 8.f,0,400,1600,5000,.75f,.8f,1.5f,4,0},
+ {"High",  1.f, 4,16.f,0,600,2500,7500,1.f,1.f,2.f,4,0},
 };
 static CfQualitySettings active;static int level=-1,pinned,userSet,benchmarked;
 static char rendererName[128];
@@ -37,7 +41,8 @@ static int guess(const char *r){
   if(n>=640)return CF_QUALITY_MEDIUM;return CF_QUALITY_LOW;}            /* 855..888 / older and 6-series */
  if(strstr(r,"Immortalis"))return CF_QUALITY_HIGH;                        /* Dimensity 9200+ */
  const char *m=strstr(r,"Mali-G");
- if(m){int n=atoi(m+6);return n>=710||n==78||n==77?CF_QUALITY_MEDIUM:CF_QUALITY_LOW;}
+ if(m){int n=atoi(m+6);if(n>=710||n==78||n==77)return CF_QUALITY_MEDIUM;
+  return n==31||n==51||n==52||n==57?CF_QUALITY_VERY_LOW:CF_QUALITY_LOW;} /* G57 MC1: ECOPAD A30Pro, 10 FPS at Low */
  if(strstr(r,"Xclipse"))return CF_QUALITY_MEDIUM;
  if(strstr(r,"PowerVR")||strstr(r,"SwiftShader")||strstr(r,"llvmpipe")||strstr(r,"Emulator")||strstr(r,"Mali"))return CF_QUALITY_LOW;
  return CF_QUALITY_MEDIUM;
@@ -45,7 +50,7 @@ static int guess(const char *r){
 static void apply(int l){level=l<0?0:l>=CF_QUALITY_LEVELS?CF_QUALITY_LEVELS-1:l;active=table[level];}
 static void save(void){
  char p[600];snprintf(p,sizeof(p),"%s/quality.txt",cfDataPath);FILE *f=fopen(p,"w");if(!f)return;
- fprintf(f,"3DMicroFlight quality 1 %d %d %d\n%s\n",level,benchmarked,userSet,rendererName);fclose(f);
+ fprintf(f,"3DMicroFlight quality 2 %d %d %d\n%s\n",level,benchmarked,userSet,rendererName);fclose(f);
 }
 /* Measurement override: files/quality_override.txt ("level 1", "scale 0.7", "msaa 2", ...). */
 static int loadOverride(void){
@@ -68,7 +73,9 @@ void cfQualityInit(const char *renderer){
  int saved=-1;
  {char p[600];snprintf(p,sizeof(p),"%s/quality.txt",cfDataPath);FILE *f=fopen(p,"r");
   if(f){char line[160],name[160]="";int l,b,u;
-   if(fgets(line,sizeof(line),f)&&sscanf(line,"3DMicroFlight quality 1 %d %d %d",&l,&b,&u)==3&&fgets(name,sizeof(name),f)){
+   int fmt=0;
+   if(fgets(line,sizeof(line),f)&&sscanf(line,"3DMicroFlight quality %d %d %d %d",&fmt,&l,&b,&u)==4&&(fmt==1||fmt==2)&&fgets(name,sizeof(name),f)){
+    if(fmt==1)l++; /* written before Very low was added below Low */
     name[strcspn(name,"\r\n")]=0;
     if(!strcmp(name,rendererName)&&l>=0&&l<CF_QUALITY_LEVELS){saved=l;benchmarked=b;userSet=u;}} /* another GPU: start over */
    fclose(f);}}
@@ -117,7 +124,7 @@ void cfQualityFrame(float frameMs,float gpuMs,int flying){
   int next=level;
   /* Frame time decides going down: Adreno's timer queries read low on binned frames (Thor High:
      4-8 ms GPU against 18-21 ms frames). Under 50 FPS steps down; 58+ FPS with GPU room steps up. */
-  if((f>20.f||g>13.5f)&&level>CF_QUALITY_LOW){next=level-1;benchWentDown=1;}
+  if((f>20.f||g>13.5f)&&level>CF_QUALITY_VERY_LOW){next=level-1;benchWentDown=1;}
   else if(f<17.2f&&(g<=0||g<7.5f)&&level<CF_QUALITY_HIGH&&!benchWentDown)next=level+1;
   if(next!=level&&benchRounds<4){apply(next);return;}
   (void)cost;benchmarked=1;save();{char s[80];snprintf(s,sizeof(s),"Graphics: %s (auto)",active.name);say(s);}
@@ -125,10 +132,10 @@ void cfQualityFrame(float frameMs,float gpuMs,int flying){
  }
  if(t>=thermalCheck){thermalCheck=t+2;
   int st=thermalStatus(); /* 3 = ATHERMAL_STATUS_SEVERE */
-  if(st>=3&&level>CF_QUALITY_LOW&&t>=coolUntil){change(level-1,"device hot",0);coolUntil=t+60;return;}}
+  if(st>=3&&level>CF_QUALITY_VERY_LOW&&t>=coolUntil){change(level-1,"device hot",0);coolUntil=t+60;return;}}
  secondClock+=frameMs/1000;secondFrame+=frameMs>scenery?frameMs-scenery:0;secondScenery+=scenery;secondFrames++;
  if(secondClock>=1){float avg=secondFrame/secondFrames,avgScenery=secondScenery/secondFrames;secondClock=secondFrame=secondScenery=0;secondFrames=0;
   if(avg>SLOW_FRAME_MS)slowSeconds++;else if(slowSeconds>0)slowSeconds=slowSeconds>2?slowSeconds-2:0;
-  if(slowSeconds>=15&&level>CF_QUALITY_LOW&&t>=coolUntil){
+  if(slowSeconds>=15&&level>CF_QUALITY_VERY_LOW&&t>=coolUntil){
    cfLog("quality: %.1f ms frames without %.1f ms of scenery building",avg,avgScenery);change(level-1,"low frame rate",1);}}
 }

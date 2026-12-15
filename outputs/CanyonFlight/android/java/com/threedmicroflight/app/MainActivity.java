@@ -54,7 +54,18 @@ public class MainActivity extends NativeActivity {
         @Override public void onDisplayChanged(int id) { if (id == Display.DEFAULT_DISPLAY) sendDpi(); }
     };
 
+    /** True once a game started in this process: its native state cannot start again. */
+    private static boolean gameStarted;
+    private boolean restarting;
+
     @Override protected void onCreate(Bundle state) {
+        if (gameStarted) { // reopened in a used process (after Exit or a back gesture): restart it
+            restarting = true;
+            super.onCreate(state);
+            RestartActivity.restart(this);
+            return;
+        }
+        gameStarted = true;
         buildFontAtlas(); // before super.onCreate starts the native thread
         sendDpi();
         DisplayManager dm = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
@@ -66,14 +77,14 @@ public class MainActivity extends NativeActivity {
         LiveWeather.start(getExternalFilesDir(null));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
-    @Override protected void onResume() { super.onResume(); resumed = true; immersive(); showBottom(); }
+    @Override protected void onResume() { super.onResume(); if (restarting) return; resumed = true; immersive(); showBottom(); }
     @Override protected void onPause() {
         resumed = false;
         if (bottom != null) { bottom.dismiss(); bottom = null; }
         super.onPause();
     }
     @Override protected void onDestroy() {
-        ((DisplayManager) getSystemService(Context.DISPLAY_SERVICE)).unregisterDisplayListener(displayListener);
+        if (!restarting) ((DisplayManager) getSystemService(Context.DISPLAY_SERVICE)).unregisterDisplayListener(displayListener);
         super.onDestroy();
     }
     @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); sendDpi(); }

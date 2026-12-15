@@ -17,6 +17,11 @@ typedef struct {
  float throttleSet,throttleNow;int flightFrame;
  /* heads-up readouts for the small-phone layout (main.c): knots CAS, feet, degrees, feet per minute */
  float hudIas,hudAltitude,hudHeading,hudVerticalSpeed;
+ /* strip layout buttons above the view (main.c): gear -1 fixed, 0 up, 1 down, 2 moving;
+    flap detent selected (name or percent); 1 = outside view, 0 = cockpit */
+ int hudGear,hudExterior,hudApOpen,hudApOn;char hudFlaps[12];
+ /* look crosshair (touch_controls.c): a quick tap asks the game to centre the view */
+ int viewReset;
 } CfInput;
 extern CfInput cfInput;
 

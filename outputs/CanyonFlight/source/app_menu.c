@@ -1,4 +1,10 @@
 #include "app_menu.h"
+#ifdef CF_ANDROID
+#include "cf_quality.h" /* graphics levels (Very low .. High) */
+#define MENU_QUALITY_LEVELS CF_QUALITY_LEVELS
+#else
+#define MENU_QUALITY_LEVELS 3
+#endif
 #include "flight.h"
 #include "daylight.h"
 #include "airport_index.h"
@@ -23,7 +29,7 @@ void menuAdjust(AppMenu *m,int d){
   else if(m->row==3){m->deadzone+=d;if(m->deadzone<0)m->deadzone=0;if(m->deadzone>MENU_DEADZONE_MAX)m->deadzone=MENU_DEADZONE_MAX;}
   else if(m->row==4)m->lowerMap=!m->lowerMap;
 #ifdef CF_ANDROID
-  else if(m->row==5)m->quality=(m->quality+d+3)%3;
+  else if(m->row==5)m->quality=(m->quality+d+MENU_QUALITY_LEVELS)%MENU_QUALITY_LEVELS;
 #endif
   return;
  }
@@ -63,7 +69,7 @@ int menuAccept(AppMenu *m){
   if(m->row==0)m->volume=(m->volume+1)%6;else if(m->row==1)m->muted=!m->muted;
   else if(m->row==2)return MENU_CALIBRATE;else if(m->row==3)m->deadzone=(m->deadzone+1)%(MENU_DEADZONE_MAX+1);else if(m->row==4)m->lowerMap=!m->lowerMap;
 #ifdef CF_ANDROID
-  else if(m->row==5)m->quality=(m->quality+1)%3;
+  else if(m->row==5)m->quality=(m->quality+1)%MENU_QUALITY_LEVELS;
 #endif
   else menuBack(m);
  }else if(m->screen==MENU_SAVE_SLOTS||m->screen==MENU_LOAD_SLOTS){

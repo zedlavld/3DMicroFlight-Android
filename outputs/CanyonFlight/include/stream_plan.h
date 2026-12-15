@@ -51,6 +51,7 @@ typedef unsigned StreamMask;
 #ifdef CF_ANDROID
 #define STREAM_FINE_MAX_DIMENSION 4096
 #define STREAM_FINE_MAX_BYTES 11184800u
+#define STREAM_FINE_2048_BYTES 2796192u /* 4096 px chain minus its 8388608-byte top level */
 unsigned streamHeaderPayload(const unsigned char *header);
 int streamHeaderDimension(const unsigned char *header);
 #endif

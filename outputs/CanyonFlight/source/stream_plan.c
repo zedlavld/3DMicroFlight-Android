@@ -32,7 +32,9 @@ int streamHeaderDimension(const unsigned char *header){int32_t h[6];memcpy(h,hea
 int streamHeaderValid(const unsigned char *header,unsigned bytes,StreamKey key){
  int32_t h[6];if(bytes!=32||key.tier<0||key.tier>1)return 0;memcpy(h,header+8,24);
  if(h[0]!=key.x||h[1]!=key.y||h[5]!=0)return 0;
- if(!memcmp(header,"CFSTRM17",8))return !key.tier&&h[2]==4096&&h[3]==9&&h[4]==(int)STREAM_FINE_MAX_BYTES;
+ /* CFSTRM17: Thor 4096 px (maxLevel 9), or 2048 px (maxLevel 8: the same chain without its top level,
+    tools/build_fine_2048.py) for devices short of storage. Both cover the 1024 px tile's ground. */
+ if(!memcmp(header,"CFSTRM17",8))return !key.tier&&((h[2]==4096&&h[3]==9&&h[4]==(int)STREAM_FINE_MAX_BYTES)||(h[2]==2048&&h[3]==8&&h[4]==(int)STREAM_FINE_2048_BYTES));
  if(memcmp(header,"CFSTRM16",8))return 0;
  return h[2]==(key.tier?512:1024)&&h[3]==(key.tier?6:7)&&h[4]==(key.tier?174752:699040);
 }

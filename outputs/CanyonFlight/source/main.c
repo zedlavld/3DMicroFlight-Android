@@ -1335,6 +1335,9 @@ int main(void){
   if(!zlHeld&&zlHeldLast&&!zlZoomUsed)resetView(&view);
   zlHeldLast=zlHeld;
   moveView(&view,elapsed,look.dx/156.f,look.dy/156.f);
+#ifdef CF_ANDROID
+  if(cfInput.viewReset){cfInput.viewReset=0;float d=view.distance;resetView(&view);view.distance=d;} /* look crosshair tapped */
+#endif
   if(down&KEY_Y){if(zlHeld){zlZoomUsed=1;if(flightRecorderCount()){paused=1;saveFlightRecording();}else{flightRecorderBegin(&s);recorderSaveFailed=0;}}else paused=!paused;}
   if((down&KEY_X)&&zlHeld){
    FrameStats captured=frameProfileStats(&frameProfile);paused=1;zlZoomUsed=1;
@@ -1379,6 +1382,10 @@ int main(void){
   if(!paused){cfInput.flightFrame++;if(cfInput.throttleSet>=0)s.throttle=cfInput.throttleSet;} /* single-screen throttle slider */
   cfInput.throttleNow=s.throttle;
   cfInput.hudIas=s.ias;cfInput.hudAltitude=s.pos.z*3.2808399f;cfInput.hudHeading=s.yaw*57.29578f;cfInput.hudVerticalSpeed=s.vel.z*196.850394f;
+  {const Aircraft *craft=&aircraft[s.aircraft];int detent=(int)roundf(s.flap*craft->flapSteps);
+   cfInput.hudGear=!craft->retractableGear?-1:fabsf(s.gearActual-(float)s.gear)>.02f?2:s.gear;cfInput.hudExterior=view.exterior;cfInput.hudApOpen=apPanelOpen;cfInput.hudApOn=apPanel.ap||apPanel.athr;
+   if(craft->flapNames[0]&&detent>=0&&detent<=craft->flapSteps)snprintf(cfInput.hudFlaps,sizeof(cfInput.hudFlaps),"%s",craft->flapNames[detent]);
+   else snprintf(cfInput.hudFlaps,sizeof(cfInput.hudFlaps),"%.0f",s.flap*100);}
 #endif
   if(!paused&&!holdingScenery){
    s.throttle=clampf(s.throttle+(zoomChord?0:elapsed*.3f)*((held&KEY_DUP?1:0)-(held&KEY_DDOWN?1:0)),0,1);

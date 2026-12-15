@@ -1,12 +1,12 @@
 /* 3DMicroFlight Android: graphics quality levels (android/shim/quality.c).
-   High is the AYN Thor look; Medium and Low trade detail for frame rate on
-   other phones and tablets. The level is picked on first start from the GPU
+   High is the AYN Thor look; Medium, Low and Very low trade detail for frame
+   rate on other phones and tablets (Very low: entry tablets, Mali-G57 MC1). The level is picked on first start from the GPU
    name and a short in-flight benchmark, saved in files/quality.txt, changed
    from Audio & controls, and stepped down when the frame rate stays low or
    Android reports thermal throttling. */
 #ifndef CF_QUALITY_H
 #define CF_QUALITY_H
-enum {CF_QUALITY_LOW,CF_QUALITY_MEDIUM,CF_QUALITY_HIGH,CF_QUALITY_LEVELS};
+enum {CF_QUALITY_VERY_LOW,CF_QUALITY_LOW,CF_QUALITY_MEDIUM,CF_QUALITY_HIGH,CF_QUALITY_LEVELS};
 typedef struct {
  const char *name;
  float renderScale;   /* top image size (fraction of cfScreenPixels) */
@@ -17,6 +17,9 @@ typedef struct {
  float buildingLast;  /* m: buildings and lidar prisms drawn within */
  float landmarkScale; /* landmark draw radius factor */
  float lightScale;    /* city-light detail rings factor */
+ float glassScale;    /* cockpit glass (PFD/MFD) image pixels per screen unit (480 units high) */
+ int glassSamples;    /* MSAA on the glass images */
+ float glassHz;       /* glass redraws per second (0: every frame) */
 } CfQualitySettings;
 const CfQualitySettings *cfQuality(void);
 int cfQualityLevel(void);
