@@ -89,6 +89,8 @@ def compile_all(jobs, abi):
             '-DIMAGERY_FINE_N=6', '-DIMAGERY_COARSE_N=8', '-DSTREAM_SLOTS=128', '-DSTREAM_FINE_SLOTS=48', '-DIMAGERY_PARTIAL',
             '-Wall', '-Wno-unused-function', '-Wno-unused-variable', '-Wno-misleading-indentation', '-Wno-unused-but-set-variable', '-Wno-varargs',
             '-include', 'cf_android.h'] + [f'-I{p}' for p in includes]
+    # Debug info and __FILE__ name files relative to the source root and the NDK, not this PC's folders.
+    base += [f'-ffile-prefix-map={d}={n}' for d, n in ((ROOT, '.'), (NDK, 'ndk')) for d in {str(d), d.as_posix()}]
     sources = sorted((ROOT / 'source').glob('*.c'))
     sources += sorted((ROOT / 'android' / 'shim').glob('*.c')) + [ROOT / 'android' / 'app' / 'android_main.c', gen / 'shader_tags.c',
                                                                  GLUE / 'android_native_app_glue.c', gen / 'data_bins.S']
