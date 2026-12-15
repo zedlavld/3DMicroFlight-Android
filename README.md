@@ -11,3 +11,17 @@ AYN Thor (dual-screen handheld) and now being extended to Android phones and tab
 
 Started from CirrusFlight branch `thor-android` at fd2608b (history kept in CirrusFlight).
 Asset sources and licences: `THIRD_PARTY_NOTICES.md` and `outputs/CanyonFlight/THOR_ANDROID.md`.
+
+## Screenshots
+
+Two screens (AYN Thor layout): the 3D view on the top screen, the 3DS lower screen (PFD and soft keys) on the second screen.
+
+![Dual-screen layout](docs/screenshots/dual_screen.png)
+
+One screen (7 in tablet, 1280 x 800): the view with a touch stick and look crosshair, the lower screen at the top right, soft keys and throttle on the right, gear, flaps and view under the view.
+
+![Tablet layout, cockpit](docs/screenshots/tablet_cockpit.png)
+
+![Tablet layout, outside view](docs/screenshots/tablet_outside.png)
+
+The dual-screen shot was taken on the tablet with the app's test-only virtual second display (1240 x 1080, the Thor's lower-screen size).
