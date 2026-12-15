@@ -65,19 +65,22 @@ models, textures or airport layouts are used.
 
 ## Graphics quality levels (Android)
 
-`android/shim/quality.c` (all Android-only): Low / Medium / High, High = the Thor look.
+`android/shim/quality.c` (all Android-only): Very low / Low / Medium / High, High = the Thor look.
 
-| Setting | High | Medium | Low |
-|---|---|---|---|
-| Top image scale / MSAA | 1.0 / 4x | 0.8 / 4x | 0.6 / 2x |
-| Anisotropic filtering cap | 16x | 8x | 4x |
-| 4096 px photo tiles | full | full | 2048 px (top mip skipped) |
-| Trees: all / none beyond | 600 / 2500 m | 400 / 1600 m | 250 / 900 m |
-| Buildings and lidar prisms | 7500 m | 5000 m | 3000 m |
-| Landmark range / near city-light rings | 1.0 / 1.0 | 0.75 / 0.8 | 0.5 / 0.6 |
+| Setting | High | Medium | Low | Very low |
+|---|---|---|---|---|
+| Top image scale / MSAA | 1.0 / 4x | 0.8 / 4x | 0.6 / 2x | 0.5 / none |
+| Anisotropic filtering cap | 16x | 8x | 4x | 2x |
+| 4096 px photo tiles | full | full | 2048 px (top mip skipped) | 2048 px |
+| Trees: all / none beyond | 600 / 2500 m | 400 / 1600 m | 250 / 900 m | none |
+| Buildings and lidar prisms | 7500 m | 5000 m | 3000 m | 500 m |
+| Landmark range / near city-light rings | 1.0 / 1.0 | 0.75 / 0.8 | 0.5 / 0.6 | 0.35 / 0.4 |
+| Cockpit glass PFD/MFD: pixel scale / MSAA / redraws | 2 / 4x / every frame | 1.5 / 4x / every frame | 1 / none / 15 per s | 0.75 / none / 10 per s |
 
+- With one screen (phones, tablets) the view and panel images are no bigger than the boxes they are shown in.
+- Entry GPUs (Mali-G31/G51/G52/G57) start at Very low, other Malis below G710 at Low.
 - First start: guess from `GL_RENDERER`, then the first 10 s of flight benchmark it (frame time; steps
-  down under 50 FPS, up at 58+ FPS) and save `files/quality.txt` (level, benchmarked, user-set, GPU name;
+  down under 50 FPS, up at 58+ FPS, down to Very low) and save `files/quality.txt` (level, benchmarked, user-set, GPU name;
   a different GPU starts over). Audio & controls has a Graphics row.
 - In flight: ~15 s under 45 FPS steps down one level (saved); `AThermal` status SEVERE steps down (not saved).
 - `files/quality_override.txt` (`level 1`, `scale 0.7`, `msaa 2`, `aniso 8`, `photo 1`, `trees 400 1600`,

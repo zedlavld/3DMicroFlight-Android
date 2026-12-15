@@ -4,6 +4,7 @@ The Android port of [3DMicroFlight](https://github.com/zedlavld/3DMicroFlight), 
 AYN Thor (dual-screen handheld) and now being extended to Android phones and tablets.
 
 - Code: `outputs/CanyonFlight` (the shared game in `source/`, the Android front end in `android/`).
+- Install: [INSTALL.md](INSTALL.md); release notes: [docs/release-0.1-beta.md](docs/release-0.1-beta.md).
 - Build: `python outputs/CanyonFlight/tools/build_android.py` (see `outputs/CanyonFlight/THOR_ANDROID.md`).
 - A second screen (the Thor's lower panel, HDMI, casting) is found automatically and shows the 3DS
   lower screen; with one screen the game uses a single-screen layout with touch flight controls.
