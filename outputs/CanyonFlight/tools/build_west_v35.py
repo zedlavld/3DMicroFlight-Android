@@ -35,6 +35,7 @@ from pathlib import Path
 import argparse, math, json, struct, zlib, os, sys, time, subprocess, tempfile, hashlib, concurrent.futures, datetime
 import numpy as np
 from PIL import Image
+DATA = Path(os.environ.get('CF_DATA', 'CirrusFlightData'))  # local data root (photos, caches, builds)
 Image.MAX_IMAGE_PIXELS = None
 # v35.10: eight mostly-sea 3DEP squares (Palm Beach coast, Gulf coast, off Cape May) come from the
 # service as a 1,606-byte header with no pixels, on every re-fetch; tif() reports them and treats
@@ -53,9 +54,9 @@ WEST = (-125.3, 31.0, -101.7, 49.2)            # lon0, lat0, lon1, lat1
 BLEND = 16
 FINE_BYTES, COARSE_BYTES = 699040, 174752
 
-SRC = Path('$CF_DATA/us')
-OUT = Path('$CF_DATA/build35')
-OLD = Path(r'<repo>/outputs/CanyonFlight/sdmc/3ds/CanyonFlight/scenery')
+SRC = (DATA / 'us')
+OUT = (DATA / 'build35')
+OLD = Path(__file__).resolve().parents[1] / 'sdmc/3ds/CanyonFlight/scenery'
 REPO = Path(__file__).resolve().parent.parent
 TEX3DS = r'C:\devkitPro\tools\bin\tex3ds.exe'
 V32_INDEX = REPO / 'validation' / 'corridor_index_v32.bin'   # the Arizona + Nevada catalog, kept for reruns

@@ -34,11 +34,12 @@ from pathlib import Path
 import argparse, concurrent.futures, json, math, os, struct, subprocess, sys, tempfile, time, urllib.parse, urllib.request
 import numpy as np
 from PIL import Image
+DATA = Path(os.environ.get('CF_DATA', 'CirrusFlightData'))  # local data root (photos, caches, builds)
 
 os.environ.pop('SSLKEYLOGFILE', None)
 ROOT = Path(__file__).resolve().parent.parent
-CACHE = Path(os.environ.get('CF_NAIP_HD', '$CF_DATA/naip_hd'))
-OUT = Path(os.environ.get('CF_STREAM_THOR', '$CF_DATA/stream_thor'))
+CACHE = Path(os.environ.get('CF_NAIP_HD', str(DATA / 'naip_hd')))
+OUT = Path(os.environ.get('CF_STREAM_THOR', str(DATA / 'stream_thor')))
 TEX3DS = r'C:\devkitPro\tools\bin\tex3ds.exe'
 BASE = 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer'
 LAT0 = 34.848598480225; LON0 = -111.78800201416

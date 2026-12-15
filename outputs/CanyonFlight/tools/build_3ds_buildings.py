@@ -28,6 +28,8 @@ cull back faces.
 """
 from pathlib import Path
 import argparse, math, struct, sys
+import os
+DATA = Path(os.environ.get('CF_DATA', 'CirrusFlightData'))  # local data root (photos, caches, builds)
 
 SPAN = 2048.0
 SUN = (-0.45, -0.55, 0.70)          # light from the south-west, fairly high
@@ -204,8 +206,8 @@ def read_tile(path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--src', default='$CF_DATA/objects_thor')
-    ap.add_argument('--out', default='$CF_DATA/buildings3ds')
+    ap.add_argument('--src', default=str(DATA / 'objects_thor'))
+    ap.add_argument('--out', default=str(DATA / 'buildings3ds'))
     ap.add_argument('--area', default='all', help='"all" or comma-separated names from AREAS')
     ap.add_argument('--box', type=int, nargs=4, help='tile x0 y0 x1 y1 (instead of --area)')
     ap.add_argument('--cap', type=int, default=2000, help='triangles per tile (v1.1p1 used 3000)')

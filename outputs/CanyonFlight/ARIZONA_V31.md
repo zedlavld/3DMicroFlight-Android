@@ -175,7 +175,7 @@ Excluded tiles are left out of the embedded catalog
 there fall back to the procedural palette. One 2x2 batch was repeatedly
 truncated by the service at exactly 1 MiB, so the builder now falls back to
 single-tile requests. Source images are cached outside the repository
-(`$CF_DATA\corridor`, about 6 GB) and verified by SHA-256
+(`$CF_DATA/corridor`, about 6 GB) and verified by SHA-256
 stamps on reruns.
 
 **Azahar:** at KPHX (TAKEOFF and CRUISE) the photos show the city grid and all

@@ -21,9 +21,11 @@ uint8 colour | level << 2 | road << 4, uint8 brightness, level 0 first within a 
 import sys, struct, math
 from pathlib import Path
 import numpy as np
+import os
+DATA = Path(os.environ.get('CF_DATA', 'CirrusFlightData'))  # local data root (photos, caches, builds)
 root = Path(__file__).resolve().parent.parent
-src = Path(sys.argv[1] if len(sys.argv) > 1 else '$CF_DATA/nightlights_us/samples.bin')
-out = Path(sys.argv[2] if len(sys.argv) > 2 else '$CF_DATA/nightlights_us/night_lights_us.bin')
+src = Path(sys.argv[1] if len(sys.argv) > 1 else str(DATA / 'nightlights_us/samples.bin'))
+out = Path(sys.argv[2] if len(sys.argv) > 2 else str(DATA / 'nightlights_us/night_lights_us.bin'))
 AREA = float(sys.argv[3]) if len(sys.argv) > 3 else 30.0
 CELL = 4096; G = 500
 E0, N0 = -1_300_000, -1_300_000; GW, GH = 5_600_000 // G, 3_100_000 // G

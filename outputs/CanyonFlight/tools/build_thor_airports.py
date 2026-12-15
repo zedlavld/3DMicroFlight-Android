@@ -26,9 +26,10 @@ Raw answers are cached in $CF_DATA/osm_airports/<ID>.json.
 """
 from pathlib import Path
 import argparse, json, math, os, struct, time, urllib.parse, urllib.request
+DATA = Path(os.environ.get('CF_DATA', 'CirrusFlightData'))  # local data root (photos, caches, builds)
 
 ROOT = Path(__file__).resolve().parent.parent
-CACHE = Path(os.environ.get('CF_OSM_CACHE', '$CF_DATA/osm_airports'))
+CACHE = Path(os.environ.get('CF_OSM_CACHE', str(DATA / 'osm_airports')))
 OUT = ROOT / 'build/android/data_thor/thor_airports.bin'
 LAT0 = 34.848598480225; LON0 = -111.78800201416
 M = 6371000 * math.pi / 180; MX = M * math.cos(math.radians(LAT0))

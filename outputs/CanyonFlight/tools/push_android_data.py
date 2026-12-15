@@ -24,14 +24,15 @@ elevation32 from the Thor.
 """
 import argparse, os, shutil, subprocess, sys, time
 from pathlib import Path
+DATA = Path(os.environ.get('CF_DATA', 'CirrusFlightData'))  # local data root (photos, caches, builds)
 
 PACKAGE = 'com.threedmicroflight.app'
 REMOTE = f'/sdcard/Android/data/{PACKAGE}/files/scenery'
-DEFAULT = Path('$CF_DATA/build35')
-MERGED = Path('$CF_DATA/thor_stream32')
+DEFAULT = (DATA / 'build35')
+MERGED = (DATA / 'thor_stream32')
 # Arizona + Nevada (v32 keys, flat folder): build_west_v35.py writes only the new West keys.
-AZNV = Path('<repo>/outputs/CanyonFlight/sdmc/3ds/CanyonFlight/scenery/stream32')
-ADB = Path(os.environ.get('ANDROID_SDK', '<android>/sdk')) / 'platform-tools' / 'adb.exe'
+AZNV = Path(__file__).resolve().parents[1] / 'sdmc/3ds/CanyonFlight/scenery' / 'stream32'
+ADB = Path(os.environ.get('ANDROID_SDK') or os.environ.get('ANDROID_HOME') or os.environ.get('ANDROID_SDK_ROOT') or 'android-sdk') / 'platform-tools' / 'adb.exe'
 
 
 def adb(*args, check=True):
@@ -119,13 +120,13 @@ def main():
     ap.add_argument('--only', choices=['stream32', 'elevation36', 'elevfine', 'objects', 'ground', 'airports'])
     ap.add_argument('--install', help='also install this APK first')
     ap.add_argument('--clean-old', action='store_true', help='remove the pre-v35 flat stream32 files and elevation32 on the Thor')
-    ap.add_argument('--thor-fine', default='$CF_DATA/stream_thor',
+    ap.add_argument('--thor-fine', default=str(DATA / 'stream_thor'),
                     help='4096 px fine tiles (tools/build_thor_fine_tiles.py), used over the 1024 px ones; "" to skip')
-    ap.add_argument('--thor-elev', default='$CF_DATA/elev_thor',
+    ap.add_argument('--thor-elev', default=str(DATA / 'elev_thor'),
                     help='8 m elevation tiles (tools/build_thor_elevation.py) for scenery/elevfine; "" to skip')
-    ap.add_argument('--thor-objects', default='$CF_DATA/objects_thor',
+    ap.add_argument('--thor-objects', default=str(DATA / 'objects_thor'),
                     help='trees and buildings (tools/build_thor_objects.py) for scenery/objects; "" to skip')
-    ap.add_argument('--airports', default='$CF_DATA/airports_us',
+    ap.add_argument('--airports', default=str(DATA / 'airports_us'),
                     help='folder with airports_fly.bin and airports_us.bin (tools/build_us_runways.py)')
     ap.add_argument('--merged', default=str(MERGED),
                     help='merged tree of hard links to push (one per sharp-tile set: the Thor 4096 px set uses the default;\n'

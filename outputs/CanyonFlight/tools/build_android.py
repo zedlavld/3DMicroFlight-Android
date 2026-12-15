@@ -11,8 +11,8 @@ One APK with arm64-v8a (phones, tablets, the Thor) and x86_64 (Chromebooks,
 the Android emulator) libraries; --arm64-only skips x86_64 for quick Thor runs.
 
 Toolchain (override with environment variables):
-    ANDROID_SDK  <android>/sdk   (platforms;android-33, build-tools;34.0.0, ndk r27c)
-    JAVA_HOME    <android>/jdk-17*
+    ANDROID_SDK  (or ANDROID_HOME)   (platforms;android-33, build-tools;34.0.0, ndk r27c)
+    JAVA_HOME_17 / JAVA_HOME, else a jdk-17* folder next to the SDK
 Output: outputs/CanyonFlight/build/android/3DMicroFlight-thor.apk
 """
 import argparse, concurrent.futures, glob, os, shutil, subprocess, sys, zipfile
@@ -20,16 +20,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent            # outputs/CanyonFlight
 OUT = ROOT / 'build' / 'android'
-SDK = Path(os.environ.get('ANDROID_SDK', '<android>/sdk'))
+SDK = Path(os.environ.get('ANDROID_SDK') or os.environ.get('ANDROID_HOME') or os.environ.get('ANDROID_SDK_ROOT') or 'android-sdk')
 NDK = SDK / 'ndk' / 'android-ndk-r27c'
 BUILD_TOOLS = SDK / 'build-tools' / '34.0.0'
 PLATFORM = SDK / 'platforms' / 'android-33' / 'android.jar'
-JAVA_HOME = Path(os.environ.get('JAVA_HOME_17') or next(iter(sorted(glob.glob('<android>/jdk-17*'))), os.environ.get('JAVA_HOME', '')))
+JAVA_HOME = Path(os.environ.get('JAVA_HOME_17') or next(iter(sorted(glob.glob(str(SDK.parent / 'jdk-17*')))), os.environ.get('JAVA_HOME', '')))
 CLANG = NDK / 'toolchains' / 'llvm' / 'prebuilt' / 'windows-x86_64' / 'bin' / 'clang.exe'
 MIN_API = 30
 ABIS = {'arm64-v8a': f'aarch64-linux-android{MIN_API}', 'x86_64': f'x86_64-linux-android{MIN_API}'}
 GLUE = NDK / 'sources' / 'android' / 'native_app_glue'
-KEYSTORE = Path(os.environ.get('CF_ANDROID_KEYSTORE', '<android>/3dmicroflight-debug.keystore'))
+KEYSTORE = Path(os.environ.get('CF_ANDROID_KEYSTORE') or SDK.parent / '3dmicroflight-debug.keystore')
 LIB = '3dmicroflight'
 
 

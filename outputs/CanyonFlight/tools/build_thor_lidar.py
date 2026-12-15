@@ -18,10 +18,11 @@ Heights above ground: (top - gnd) / 10. tools/build_thor_objects.py reads these.
 from pathlib import Path
 import argparse, concurrent.futures, io, json, math, os, sys, time, urllib.request
 import numpy as np
+DATA = Path(os.environ.get('CF_DATA', 'CirrusFlightData'))  # local data root (photos, caches, builds)
 
 os.environ.pop('SSLKEYLOGFILE', None)
 BUCKET = 'https://s3-us-west-2.amazonaws.com/usgs-lidar-public'
-OUT = Path('$CF_DATA/lidar')
+OUT = (DATA / 'lidar')
 LAT0 = 34.848598480225; LON0 = -111.78800201416
 M = 6371000 * math.pi / 180; MX = M * math.cos(math.radians(LAT0)); R = 6378137.0
 # region: (south, north, west, east, EPT set, cell m, EPT depth, chunk degrees or 0)

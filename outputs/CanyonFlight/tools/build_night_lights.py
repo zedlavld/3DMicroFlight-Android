@@ -31,9 +31,11 @@ import sys, struct, math, random, json
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
+import os
+DATA = Path(os.environ.get('CF_DATA', 'CirrusFlightData'))  # local data root (photos, caches, builds)
 root = Path(__file__).resolve().parent.parent
-census = Path(sys.argv[1] if len(sys.argv) > 1 else '$CF_DATA/census')
-stream = Path(sys.argv[2] if len(sys.argv) > 2 else '<repo>/outputs/CanyonFlight/sdmc/3ds/CanyonFlight/scenery/stream32')
+census = Path(sys.argv[1] if len(sys.argv) > 1 else str(DATA / 'census'))
+stream = Path(sys.argv[2] if len(sys.argv) > 2 else str(Path(__file__).resolve().parents[1] / 'sdmc/3ds/CanyonFlight/scenery' / 'stream32'))
 LAT0 = 34.848598480225; LON0 = -111.78800201416
 M = 6371000 * math.pi / 180; MX = M * math.cos(math.radians(LAT0))
 def project(lon, lat): return ((lon - LON0) * MX, (lat - LAT0) * M)

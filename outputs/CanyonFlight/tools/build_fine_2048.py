@@ -13,6 +13,7 @@ $CF_DATA/stream_thor2048. Existing up-to-date outputs are skipped.
 """
 import os, struct, sys
 from pathlib import Path
+DATA = Path(os.environ.get('CF_DATA', 'CirrusFlightData'))  # local data root (photos, caches, builds)
 
 FULL, TOP = 11184800, 4096 * 4096 // 2      # 4096 px chain; its top level (ETC1, 4 bits per pixel)
 HALF = FULL - TOP                           # 2796192: 2048 -> 8 px
@@ -29,8 +30,8 @@ def convert(src, dest):
 
 
 def main():
-    src = Path(sys.argv[1] if len(sys.argv) > 1 else '$CF_DATA/stream_thor')
-    dest = Path(sys.argv[2] if len(sys.argv) > 2 else '$CF_DATA/stream_thor2048')
+    src = Path(sys.argv[1] if len(sys.argv) > 1 else str(DATA / 'stream_thor'))
+    dest = Path(sys.argv[2] if len(sys.argv) > 2 else str(DATA / 'stream_thor2048'))
     dest.mkdir(parents=True, exist_ok=True)
     tiles = sorted(src.glob('f_*.cft')); done = skipped = 0
     for i, f in enumerate(tiles):

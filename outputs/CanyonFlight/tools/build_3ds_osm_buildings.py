@@ -18,8 +18,10 @@ import argparse, json, math, random, struct, sys, time, urllib.parse, urllib.req
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_3ds_buildings as B
+import os
+DATA = Path(os.environ.get('CF_DATA', 'CirrusFlightData'))  # local data root (photos, caches, builds)
 
-CACHE = Path('$CF_DATA/osm_heights_3ds')
+CACHE = (DATA / 'osm_heights_3ds')
 OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter',
             'https://maps.mail.ru/osm/tools/overpass/api/interpreter']
 MIN_H = 20.0
@@ -183,7 +185,7 @@ def write_tile(out, x, y, blds, cap):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--out', default='$CF_DATA/buildings3ds_v2')
+    ap.add_argument('--out', default=str(DATA / 'buildings3ds_v2'))
     ap.add_argument('--only', help='comma-separated metro names')
     ap.add_argument('--cap', type=int, default=2000)
     a = ap.parse_args(); out = Path(a.out); out.mkdir(parents=True, exist_ok=True)

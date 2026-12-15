@@ -8,8 +8,8 @@
         autotest script (results pulled to --out) or takes a screenshot of the title
         screen; the emulator is shut down afterwards unless --keep is given.
 
-Everything lives on D: (C: is nearly full): AVD in <android>/avd, emulator user
-files in <android>/user, temp in <android>/tmp. Java uses the Windows
+Everything lives next to the SDK (ANDROID_SDK): AVD in <sdk>/../avd, emulator user
+files in <sdk>/../user, temp in <sdk>/../tmp. Java uses the Windows
 certificate store, so sdkmanager works behind HTTPS-scanning antivirus.
 The emulator's GL translator offers GLES 3.0/3.1 only, so the app takes its 3.0
 path (no night-light geometry shader). Frame rates there are not representative.
@@ -20,16 +20,16 @@ import argparse, glob, os, subprocess, sys, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SDK = Path(os.environ.get('ANDROID_SDK', '<android>/sdk'))
+SDK = Path(os.environ.get('ANDROID_SDK') or os.environ.get('ANDROID_HOME') or os.environ.get('ANDROID_SDK_ROOT') or 'android-sdk')
 AVD = 'cf_x86_64'
 IMAGE = 'system-images;android-33;google_apis;x86_64'
 PORT = 5580
 SERIAL = f'emulator-{PORT}'
 PKG = 'com.threedmicroflight.app'
 FILES = f'/sdcard/Android/data/{PKG}/files'
-JAVA_HOME = next(iter(sorted(glob.glob('<android>/jdk-17*'))), os.environ.get('JAVA_HOME', ''))
-ENV = dict(os.environ, JAVA_HOME=JAVA_HOME, ANDROID_SDK_ROOT=str(SDK), ANDROID_USER_HOME='<android>/user',
-           ANDROID_AVD_HOME='<android>/avd', TEMP='<android>/tmp', TMP='<android>/tmp',
+JAVA_HOME = next(iter(sorted(glob.glob(str(SDK.parent / 'jdk-17*')))), os.environ.get('JAVA_HOME', ''))
+ENV = dict(os.environ, JAVA_HOME=JAVA_HOME, ANDROID_SDK_ROOT=str(SDK), ANDROID_USER_HOME=str(SDK.parent / 'user'),
+           ANDROID_AVD_HOME=str(SDK.parent / 'avd'), TEMP=str(SDK.parent / 'tmp'), TMP=str(SDK.parent / 'tmp'),
            SDKMANAGER_OPTS='-Djavax.net.ssl.trustStoreType=Windows-ROOT')
 
 
@@ -41,13 +41,13 @@ def adb(*args, check=True, **kw):
 
 
 def setup():
-    for d in ('<android>/avd', '<android>/user', '<android>/tmp'):
+    for d in (SDK.parent / 'avd', SDK.parent / 'user', SDK.parent / 'tmp'):
         os.makedirs(d, exist_ok=True)
     subprocess.run([str(SDK / 'cmdline-tools' / 'latest' / 'bin' / 'sdkmanager.bat'), f'--sdk_root={SDK}', 'emulator', IMAGE],
                    input=b'y\n' * 20, env=ENV, check=True)
     subprocess.run([str(SDK / 'cmdline-tools' / 'latest' / 'bin' / 'avdmanager.bat'), 'create', 'avd', '-n', AVD, '-k', IMAGE, '-d', 'pixel_6', '--force'],
                    input=b'no\n', env=ENV, check=True)
-    cfg = Path('<android>/avd') / f'{AVD}.avd' / 'config.ini'
+    cfg = (SDK.parent / 'avd') / f'{AVD}.avd' / 'config.ini'
     lines = [l for l in cfg.read_text().splitlines() if not l.startswith(('disk.dataPartition.', 'hw.ramSize', 'hw.gpu.'))]
     lines += ['disk.dataPartition.size=8G', 'hw.ramSize=4096', 'hw.gpu.enabled=yes', 'hw.gpu.mode=host']
     cfg.write_text('\n'.join(lines) + '\n')

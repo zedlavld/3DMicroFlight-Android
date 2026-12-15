@@ -6,6 +6,7 @@ AYN Thor (dual-screen handheld) and now being extended to Android phones and tab
 - Code: `outputs/CanyonFlight` (the shared game in `source/`, the Android front end in `android/`).
 - Install: [INSTALL.md](INSTALL.md); release notes: [docs/release-0.1-beta.md](docs/release-0.1-beta.md).
 - Build: `python outputs/CanyonFlight/tools/build_android.py` (see `outputs/CanyonFlight/THOR_ANDROID.md`).
+- Tool paths come from environment variables: `ANDROID_SDK` (or `ANDROID_HOME`) for the SDK, NDK and a `jdk-17*` folder next to it, `CF_ANDROID_KEYSTORE` for the signing key, and `CF_DATA` for the data root (photo caches, scenery builds, test results; default `./CirrusFlightData`).
 - A second screen (the Thor's lower panel, HDMI, casting) is found automatically and shows the 3DS
   lower screen; with one screen the game uses a single-screen layout with touch flight controls.
 - Scenery data (photo terrain, buildings, lidar) lives outside the repo and goes in the app's files folder.

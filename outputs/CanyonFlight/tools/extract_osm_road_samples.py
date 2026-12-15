@@ -13,9 +13,10 @@ import sys, math, time, os
 from pathlib import Path
 import numpy as np
 import osmium, osmium.index, osmium.filter
+DATA = Path(os.environ.get('CF_DATA', 'CirrusFlightData'))  # local data root (photos, caches, builds)
 
-pbf = sys.argv[1] if len(sys.argv) > 1 else '$CF_DATA/geofabrik/us-261124.osm.pbf'
-out = Path(sys.argv[2] if len(sys.argv) > 2 else '$CF_DATA/nightlights_us'); out.mkdir(parents=True, exist_ok=True)
+pbf = sys.argv[1] if len(sys.argv) > 1 else str(DATA / 'geofabrik/us-261124.osm.pbf')
+out = Path(sys.argv[2] if len(sys.argv) > 2 else str(DATA / 'nightlights_us')); out.mkdir(parents=True, exist_ok=True)
 LIMIT = int(os.environ.get('SAMPLE_LIMIT', '0'))  # stop after this many ways (a quick check)
 LAT0 = 34.848598480225; LON0 = -111.78800201416
 M = 6371000 * math.pi / 180; MX = M * math.cos(math.radians(LAT0))

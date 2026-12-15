@@ -26,9 +26,11 @@ numbers), state[2]; uint8 primary; int8 apron side (-1 left, +1 right, 0 none); 
 """
 import csv, math, re, struct, sys
 from pathlib import Path
+import os
+DATA = Path(os.environ.get('CF_DATA', 'CirrusFlightData'))  # local data root (photos, caches, builds)
 root = Path(__file__).resolve().parent.parent
-src = Path(sys.argv[1] if len(sys.argv) > 1 else '$CF_DATA/ourairports')
-out = Path(sys.argv[2] if len(sys.argv) > 2 else '$CF_DATA/airports_us/airports_fly.bin')
+src = Path(sys.argv[1] if len(sys.argv) > 1 else str(DATA / 'ourairports'))
+out = Path(sys.argv[2] if len(sys.argv) > 2 else str(DATA / 'airports_us/airports_fly.bin'))
 LAT0 = 34.848598480225; LON0 = -111.78800201416
 M = 6371000 * math.pi / 180; MX = M * math.cos(math.radians(LAT0)); FT = .3048
 PAVED = ('ASP', 'CON', 'PEM', 'BIT', 'TAR', 'PAVED', 'ASPH', 'CONC')

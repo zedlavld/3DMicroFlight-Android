@@ -17,10 +17,11 @@ Only one device may be connected unless --serial is given.
 """
 import argparse, datetime, os, re, subprocess, sys, time
 from pathlib import Path
+DATA = Path(os.environ.get('CF_DATA', 'CirrusFlightData'))  # local data root (photos, caches, builds)
 
 PACKAGE = 'com.threedmicroflight.app'
 FILES = f'/sdcard/Android/data/{PACKAGE}/files'
-ADB = Path(os.environ.get('ANDROID_SDK', '<android>/sdk')) / 'platform-tools' / 'adb.exe'
+ADB = Path(os.environ.get('ANDROID_SDK') or os.environ.get('ANDROID_HOME') or os.environ.get('ANDROID_SDK_ROOT') or 'android-sdk') / 'platform-tools' / 'adb.exe'
 HERE = Path(__file__).resolve().parent
 SERIAL = []
 
@@ -78,7 +79,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--script', default=str(HERE.parent / 'tests' / 'android_soak.txt'))
     ap.add_argument('--parts', default='', help='only these parts (first letters of case names), e.g. ACG')
-    ap.add_argument('--out', default='$CF_DATA/android_tests')
+    ap.add_argument('--out', default=str(DATA / 'android_tests'))
     ap.add_argument('--serial')
     ap.add_argument('--restarts', type=int, default=3)
     ap.add_argument('--quality', choices=['verylow', 'low', 'medium', 'high'],

@@ -29,12 +29,13 @@ Output: $CF_DATA/elev_thor (~480 MB for 3 rings)
 from pathlib import Path
 import argparse, concurrent.futures, json, math, os, struct, sys, time, urllib.request, zlib
 import numpy as np
+DATA = Path(os.environ.get('CF_DATA', 'CirrusFlightData'))  # local data root (photos, caches, builds)
 
 os.environ.pop('SSLKEYLOGFILE', None)
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
-OUT = Path(os.environ.get('CF_ELEV_THOR', '$CF_DATA/elev_thor'))
-ELEV100 = Path('<repo>/outputs/CanyonFlight/sdmc/3ds/CanyonFlight/scenery/elevation32')
+OUT = Path(os.environ.get('CF_ELEV_THOR', str(DATA / 'elev_thor')))
+ELEV100 = Path(__file__).resolve().parents[1] / 'sdmc/3ds/CanyonFlight/scenery' / 'elevation32'
 LAT0 = 34.848598480225; LON0 = -111.78800201416
 M = 6371000 * math.pi / 180; MX = M * math.cos(math.radians(LAT0))
 SPAN = 2048.0; SAMPLES = 257; SPACING = SPAN / (SAMPLES - 1); UNITS = 4

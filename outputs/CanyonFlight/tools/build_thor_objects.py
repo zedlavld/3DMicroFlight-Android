@@ -34,14 +34,15 @@ Output: $CF_DATA/objects_thor
 from pathlib import Path
 import argparse, concurrent.futures, io, json, math, os, re, struct, sys, time, urllib.parse, urllib.request
 import numpy as np
+DATA = Path(os.environ.get('CF_DATA', 'CirrusFlightData'))  # local data root (photos, caches, builds)
 
 os.environ.pop('SSLKEYLOGFILE', None)
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
-PHOTOS = Path('$CF_DATA/naip_hd')
-ELEV = Path('$CF_DATA/elev_thor')
-CACHE = Path('$CF_DATA/ms_buildings')
-OUT = Path(os.environ.get('CF_OBJECTS_THOR', '$CF_DATA/objects_thor'))
+PHOTOS = (DATA / 'naip_hd')
+ELEV = (DATA / 'elev_thor')
+CACHE = (DATA / 'ms_buildings')
+OUT = Path(os.environ.get('CF_OBJECTS_THOR', str(DATA / 'objects_thor')))
 LAT0 = 34.848598480225; LON0 = -111.78800201416
 M = 6371000 * math.pi / 180; MX = M * math.cos(math.radians(LAT0))
 FORCE = os.environ.get('CF_OBJECTS_FORCE') == '1'
@@ -180,7 +181,7 @@ def airport_blocks():
     rects = [(r['east'], r['north'], math.radians(r['heading']), r['length'] / 2 + 100, r['width'] / 2 + 100)
              for r in (json.load(open(ROOT / 'data/airports_v31.json')) + json.load(open(ROOT / 'data/airports_thor.json')))]
     polys = []
-    for f in Path('$CF_DATA/osm_airports').glob('*.json'):
+    for f in (DATA / 'osm_airports').glob('*.json'):
         for _, _, ring, _ in parse(json.loads(f.read_text()))[3]: polys.append(np.array(ring))
     return rects, polys
 
@@ -205,7 +206,7 @@ def in_poly(e, n, poly):
 # 1-2 m height grids from USGS 3DEP lidar (tools/build_thor_lidar.py); where one covers a
 # footprint, its height is the 90th percentile of the returns inside it above the ground
 # (building-class returns when the footprint has enough of them).
-LIDAR = Path('$CF_DATA/lidar')
+LIDAR = (DATA / 'lidar')
 _lidar = []
 
 
@@ -536,7 +537,7 @@ LANDMARK_SPOTS = [(40.748442, -73.985659, 70), (41.878735, -87.635962, 70), (38.
                   (36.147409, -115.155521, 45), (47.620506, -122.349303, 35), (40.689243, -74.044542, 60),
                   (38.624611, -90.184971, 120), (32.228857, -110.948779, 120), (32.107284, -111.007835, 50),
                   (46.776111, -92.124955, 15), (46.769412, -92.111727, 60), (46.767618, -92.107931, 170)]
-OSM_HEIGHTS = Path('$CF_DATA/osm_heights')
+OSM_HEIGHTS = (DATA / 'osm_heights')
 # Public Overpass mirrors of the same OpenStreetMap data, tried in turn.
 OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter',
             'https://maps.mail.ru/osm/tools/overpass/api/interpreter']
@@ -714,7 +715,7 @@ def main():
     if a.force: os.environ['CF_OBJECTS_FORCE'] = '1'; globals()['FORCE'] = True
     OUT.mkdir(parents=True, exist_ok=True); lidar_prepare()
     # Every tile with a 0.5 m photo (the corridor plus the Thor's extra rings).
-    stream = Path('$CF_DATA/stream_thor')
+    stream = (DATA / 'stream_thor')
     keys = [tuple(map(int, k.split(','))) for k in a.keys.split(';')] if a.keys else sorted(tuple(map(int, f.stem[2:].split('_'))) for f in stream.glob('f_*.cft'))
     items = None
     if a.cities:
