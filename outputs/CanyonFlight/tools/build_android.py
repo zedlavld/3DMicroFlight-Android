@@ -15,7 +15,7 @@ Toolchain (override with environment variables):
     JAVA_HOME_17 / JAVA_HOME, else a jdk-17* folder next to the SDK
 Output: outputs/CanyonFlight/build/android/3DMicroFlight-thor.apk
 """
-import argparse, concurrent.futures, glob, os, shutil, subprocess, sys, zipfile
+import argparse, concurrent.futures, glob, os, re, shutil, subprocess, sys, zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent            # outputs/CanyonFlight
@@ -91,6 +91,9 @@ def compile_all(jobs, abi):
             '-include', 'cf_android.h'] + [f'-I{p}' for p in includes]
     # Debug info and __FILE__ name files relative to the source root and the NDK, not this PC's folders.
     base += [f'-ffile-prefix-map={d}={n}' for d, n in ((ROOT, '.'), (NDK, 'ndk')) for d in {str(d), d.as_posix()}]
+    # The title screen shows the manifest's versionName (e.g. 0.1-beta).
+    version = re.search(r'android:versionName="([^"]+)"', (ROOT / 'android' / 'AndroidManifest.xml').read_text(encoding='utf-8')).group(1)
+    base.append(f'-DCF_ANDROID_VERSION="{version}"')
     sources = sorted((ROOT / 'source').glob('*.c'))
     sources += sorted((ROOT / 'android' / 'shim').glob('*.c')) + [ROOT / 'android' / 'app' / 'android_main.c', gen / 'shader_tags.c',
                                                                  GLUE / 'android_native_app_glue.c', gen / 'data_bins.S']

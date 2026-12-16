@@ -993,7 +993,11 @@ static void splashScreen(const AppMenu *menu){
  label(L+27,74,.32f,cyan,"SR22  /  VISION JET SF50");
  rect(L,207,W,33,navy);label(L+25,212,.34f,white,"UNITED STATES  /  LOWER 48");
 #ifdef CF_ANDROID
- label(L+26,227,.25f,cyan,"AYN THOR");
+#ifdef CF_ANDROID_VERSION
+ label(L+26,227,.25f,cyan,"ANDROID  v%s",CF_ANDROID_VERSION); /* every Android device: the manifest's versionName */
+#else
+ label(L+26,227,.25f,cyan,"ANDROID");
+#endif
 #else
  label(L+26,227,.25f,cyan,"NEW NINTENDO 3DS XL");
 #endif
