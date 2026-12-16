@@ -151,8 +151,11 @@ def build(jobs, clean, abis):
     run([BUILD_TOOLS / 'd8.bat', '--release', '--min-api', str(MIN_API), '--lib', PLATFORM, '--output', dex, *sorted(classes.rglob('*.class'))])
 
     unsigned = OUT / 'unsigned.apk'; aligned = OUT / 'aligned.apk'; apk = OUT / '3DMicroFlight-thor.apk'
+    # android/res: the launcher icon (tools/make_icons.py draws it).
+    res_zip = OUT / 'res.zip'
+    run([BUILD_TOOLS / 'aapt2.exe', 'compile', '--dir', ROOT / 'android' / 'res', '-o', res_zip])
     run([BUILD_TOOLS / 'aapt2.exe', 'link', '-o', unsigned, '--manifest', ROOT / 'android' / 'AndroidManifest.xml', '-I', PLATFORM,
-         '--min-sdk-version', str(MIN_API), '--target-sdk-version', '33'])
+         '--min-sdk-version', str(MIN_API), '--target-sdk-version', '33', res_zip])
     with zipfile.ZipFile(unsigned, 'a', zipfile.ZIP_DEFLATED) as z:
         z.write(dex / 'classes.dex', 'classes.dex')
         for abi, so in libs.items():
