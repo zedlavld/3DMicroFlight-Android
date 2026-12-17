@@ -127,22 +127,29 @@ static void layout(int w,int h,int bw,int bh){
   panel=(Box){frame.x+frame.w-pw,frame.y+(frame.h-ph)/2,pw,ph};
   stickZone=(Box){0,0,0,0};stickR=frame.h*.12f;
  }else if(mode==MODE_STRIP){
-  float strip=fmaxf(frame.w-frame.h*16/9,.22f*frame.w);
+  /* tall phones (19.5:9 and up): shrink the view so the bar under it can hold GEAR / FLAPS / VIEW */
+  float bmin=fmaxf(frame.h*.07f,(dpiY>0?dpiY:400)*.28f);
+  float strip=fmaxf(frame.w-(frame.h-bmin)*16/9,.22f*frame.w);
   view=fit169((Box){frame.x,frame.y,frame.w-strip,frame.h});
+  if(frame.h-view.h<2*bmin)view.y=frame.y; /* too little height to centre it: the whole bar goes under the view */
   panel=(Box){frame.x+frame.w-strip,frame.y,strip,strip/pa};
   stickZone=(Box){frame.x,frame.y,view.w*.5f,frame.h};stickR=frame.h*.12f;
   /* flying: cut the soft-key row (24 of the panel's 3DS rows) off the panel and stack the
-     six keys under it, right of a slim throttle, when each can be about 6 mm tall */
+     six keys under it, right of a slim throttle (two columns of three when one column is too short) */
   float cut=flying?24.f*panel.w/320:0,top=panel.y+panel.h-cut+margin*1.5f,bottom=frame.y+frame.h-margin;
-  float colH=bottom-top,gap=margin*.4f,thrW=strip*.34f,minH=fmaxf(frame.h*.055f,(dpiY>0?dpiY:400)*.24f);
-  if(cut>0&&(colH-gap*(SOFT_COUNT-1))/SOFT_COUNT>=minH){
-   softCut=cut;float bx=panel.x+thrW,bw=panel.x+strip-margin*.5f-bx,bh=(colH-gap*(SOFT_COUNT-1))/SOFT_COUNT;
+  float colH=bottom-top,gap=margin*.3f,thrW=strip*.34f,minH=fmaxf(frame.h*.055f,(dpiY>0?dpiY:400)*.2f); /* about 5 mm */
+  float bx=panel.x+thrW,bw=panel.x+strip-margin*.5f-bx;
+  if(cut>0&&(colH-gap*(SOFT_COUNT-1))/SOFT_COUNT>=minH){ /* one column of six */
+   softCut=cut;float bh=(colH-gap*(SOFT_COUNT-1))/SOFT_COUNT;
    for(int i=0;i<SOFT_COUNT;i++)soft[i]=(Box){bx,top+i*(bh+gap),bw,bh};
+  }else if(cut>0&&(colH-gap*2)/3>=minH){ /* short column: two columns of three, still beside a slim throttle */
+   softCut=cut;float bh=(colH-gap*2)/3,cw=(bw-gap)/2;
+   for(int i=0;i<SOFT_COUNT;i++)soft[i]=(Box){bx+(i/3)*(cw+gap),top+(i%3)*(bh+gap),cw,bh};
   }else{thrW=strip;top+=cut;colH-=cut;} /* the panel keeps its own row */
   thrZone=(Box){panel.x,panel.y+panel.h-softCut,thrW,frame.y+frame.h-(panel.y+panel.h-softCut)};
   /* GEAR / FLAPS / VIEW in the bar under the 16:9 view, when it is tall enough to hit (about 7 mm) */
-  float bar=frame.y+frame.h-(view.y+view.h),bmin=fmaxf(frame.h*.07f,(dpiY>0?dpiY:400)*.28f);
-  if(bar>=bmin){
+  float bar=frame.y+frame.h-(view.y+view.h);
+  if(bar>=bmin-1){
    float bh=fminf(bar*.72f,frame.h*.11f),bgap=view.w*.025f,bw=fminf((view.w-bgap*(BTN_COUNT+1))/BTN_COUNT,bh*3.4f);
    float x0=view.x+(view.w-(bw*BTN_COUNT+bgap*(BTN_COUNT-1)))/2;
    for(int i=0;i<BTN_COUNT;i++)btn[i]=(Box){x0+i*(bw+bgap),view.y+view.h+(bar-bh)/2,bw,bh};

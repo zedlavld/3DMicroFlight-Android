@@ -133,8 +133,10 @@ def main():
                          'a device given --thor-fine $CF_DATA/stream_thor2048 needs its own, e.g. $CF_DATA/tablet_stream32)')
     a = ap.parse_args()
     devices = [l.split()[0] for l in adb('devices').splitlines()[1:] if l.strip().endswith('device')]
+    if os.environ.get('ANDROID_SERIAL'):   # adb sends every command to this device
+        devices = [d for d in devices if d == os.environ['ANDROID_SERIAL']]
     if len(devices) != 1:
-        sys.exit(f'expected one adb device, found {len(devices)}: connect the Thor with USB debugging on')
+        sys.exit(f'expected one adb device, found {len(devices)}: connect one device with USB debugging on, or set ANDROID_SERIAL')
     if a.install:
         print(adb('install', '-r', a.install).strip())
     adb('shell', 'mkdir', '-p', REMOTE)
