@@ -702,8 +702,12 @@ static GLuint gpuQueries[GPU_QUERIES];static int gpuQueryState[GPU_QUERIES],gpuQ
 float cfGpuFrameMs(void){return gpuLastMs;}
 float C3D_GetDrawingTime(void){return gpuLastMs;}
 static void gpuTimerBegin(void){
- if(gpuTimer<0){const char *e=(const char*)glGetString(GL_EXTENSIONS);gpuTimer=e&&strstr(e,"GL_EXT_disjoint_timer_query")?1:0;
-  if(gpuTimer)glGenQueries(GPU_QUERIES,gpuQueries);cfLog("GPU timer queries: %s",gpuTimer?"yes":"no");}
+ /* Mali drivers (Galaxy A16, Mali-G68 r38p1) crash in glGetQueryObjectuiv while polling a timer
+    query (null read in gles_fb_flush_compute_nx), so Mali GPUs go without GPU timings: the quality
+    benchmark then uses the whole frame time. */
+ if(gpuTimer<0){const char *e=(const char*)glGetString(GL_EXTENSIONS),*r=(const char*)glGetString(GL_RENDERER);
+  int mali=r&&strstr(r,"Mali")!=NULL;gpuTimer=!mali&&e&&strstr(e,"GL_EXT_disjoint_timer_query")?1:0;
+  if(gpuTimer)glGenQueries(GPU_QUERIES,gpuQueries);cfLog("GPU timer queries: %s",gpuTimer?"yes":mali?"no (off on Mali)":"no");}
  if(!gpuTimer)return;
  for(int i=0;i<GPU_QUERIES;i++)if(gpuQueryState[i]){GLuint ready=0;glGetQueryObjectuiv(gpuQueries[i],GL_QUERY_RESULT_AVAILABLE,&ready);
   if(ready){GLuint ns=0;glGetQueryObjectuiv(gpuQueries[i],GL_QUERY_RESULT,&ns);GLint disjoint=0;glGetIntegerv(GL_GPU_DISJOINT_Q,&disjoint);
