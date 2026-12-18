@@ -113,7 +113,7 @@ def compile_all(jobs, abi):
         else:
             stale = not o.exists() or o.stat().st_mtime < max(src.stat().st_mtime, newest_header)
         if stale:
-            flags = [f for i, f in enumerate(base) if not (f == '-include' or (i and base[i - 1] == '-include'))] if src.suffix == '.S' else base
+            flags = [f for i, f in enumerate(base) if not (f == '-include' or (i and base[i - 1] == '-include'))] + ['-g0'] if src.suffix == '.S' else base  # -g0: the assembler's line table ignores -ffile-prefix-map
             tasks.append(flags + extra + ['-c', src, '-o', o])
         yield o
     if tasks:

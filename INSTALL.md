@@ -1,8 +1,9 @@
-# Installing 3DMicroFlight for Android (0.1 beta)
+# Installing 3DMicroFlight for Android (0.2 beta)
 
 3DMicroFlight is a free flight simulator with aerial-photo scenery of the 48 contiguous US states.
-This is the first beta of the Android version. It runs on phones, tablets and dual-screen
-handhelds such as the AYN Thor.
+This is the second beta of the Android version. It runs on phones, tablets and dual-screen
+handhelds such as the AYN Thor. If 0.1 beta is installed, install this APK over it: the copied
+scenery stays.
 
 ## What you need
 
@@ -13,7 +14,7 @@ handhelds such as the AYN Thor.
 
 ## Step 1: Install the app
 
-1. Download `3DMicroFlight-Android-0.1-beta.apk` from the release page.
+1. Download `3DMicroFlight-Android-0.2-beta.apk` from the release page.
 2. Open it on the device. If Android asks, allow your browser or file manager to
    **install unknown apps**, then tap **Install**.
 3. Start **3DMicroFlight** once and go back to the home screen. This makes the app's data folder.
