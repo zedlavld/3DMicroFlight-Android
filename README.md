@@ -11,7 +11,8 @@ AYN Thor (dual-screen handheld) and now being extended to Android phones and tab
 - Tool paths come from environment variables: `ANDROID_SDK` (or `ANDROID_HOME`) for the SDK, NDK and a `jdk-17*` folder next to it, `CF_ANDROID_KEYSTORE` for the signing key, and `CF_DATA` for the data root (photo caches, scenery builds, test results; default `./CirrusFlightData`).
 - A second screen (the Thor's lower panel, HDMI, casting) is found automatically and shows the 3DS
   lower screen; with one screen the game uses a single-screen layout with touch flight controls.
-- Scenery data (photo terrain, buildings, lidar) lives outside the repo and goes in the app's files folder.
+- Scenery comes as a core pack plus 15 region packs ([map and sizes](INSTALL.md#step-2-copy-the-scenery-optional-recommended)); download only where you fly.
+  The packs are built with `outputs/CanyonFlight/tools/make_region_packs.py`.
 
 Started from CirrusFlight branch `thor-android` at fd2608b (history kept in CirrusFlight).
 Asset sources and licences: `THIRD_PARTY_NOTICES.md` and `outputs/CanyonFlight/THOR_ANDROID.md`.
