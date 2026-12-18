@@ -135,6 +135,8 @@ static int folderInstalled(StreamKey k){
  return *s==1;
 }
 static int catalogued(StreamKey k){return streamCatalogHas(corridor_index_bin,corridor_index_bin_size,k)&&folderInstalled(k);}
+/* The scenery here exists but its region pack is not installed (the status line says so). */
+int sceneryPackMissing(Vec pos){StreamWindow w;streamWindow(pos,&w);for(int i=IMAGERY_FINE_TILES;i<STREAM_WINDOW_KEYS;i++)if(streamCatalogHas(corridor_index_bin,corridor_index_bin_size,w.keys[i])&&!folderInstalled(w.keys[i]))return 1;return 0;}
 #else
 static int catalogued(StreamKey k){return streamCatalogHas(corridor_index_bin,corridor_index_bin_size,k);}
 #endif

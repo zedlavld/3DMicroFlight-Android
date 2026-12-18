@@ -592,7 +592,11 @@ static void scenery(const Flight *s,int showHints){
   C2D_Prepare();C3D_DepthTest(false,GPU_ALWAYS,GPU_WRITE_COLOR);
  }
  rect(0,0,400,21,black);label(5,2,.42f,white,"3DMICROFLIGHT   %s   %s",aircraft[s->aircraft].name,airports[s->airport].id);
+#ifdef CF_ANDROID
+ if(texturedReady)label(6,22,.30f,hasGroundImagery()?white:yellow,hasGroundImagery()?"NAIP | USGS / USDA":sceneryPackMissing(s->pos)?"NO SCENERY PACK HERE / PLAIN GROUND":"SCENERY LOADING / PROCEDURAL");
+#else
  if(texturedReady)label(6,22,.30f,hasGroundImagery()?white:yellow,hasGroundImagery()?"NAIP | USGS / USDA":"SCENERY LOADING / PROCEDURAL");
+#endif
  if(texturedReady)label(239,22,.26f,white,"%s",sceneryStreamStatus());
  if(holdingScenery){rect(118,104,164,30,black);label(130,110,.5f,yellow,"LOADING SCENERY");}
  label(6,33,.27f,white,"TEST: %s%s%s",flightPhaseName(s->startPhase),s->onGround?" | GND":"",s->engineCutoff?" | ENGINE OFF":"");

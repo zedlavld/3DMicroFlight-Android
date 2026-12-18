@@ -22,4 +22,7 @@ int sceneryWindowCanDetail(Vec pos);
 /* v32: 1 when the catalog has all four coarse tiles of the window at pos
    (photo scenery is possible there at all). */
 int sceneryWindowCatalogued(Vec pos);
+#ifdef CF_ANDROID
+int sceneryPackMissing(Vec pos); /* region packs: this area's pack is not installed */
+#endif
 #endif

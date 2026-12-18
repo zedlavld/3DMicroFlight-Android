@@ -24,7 +24,7 @@ from pathlib import Path
 LAT0 = 34.848598480225; LON0 = -111.78800201416          # the game's flat projection (stream32 and elevation)
 M = 6371000 * math.pi / 180; MX = M * math.cos(math.radians(LAT0))
 E0, N0, US_SPACING = -1228800, -1177600, 4000             # include/terrain_stream.h; ground_us4000 lattice
-LIMIT = 1_900_000_000
+LIMIT = 2_100_000_000                                     # GitHub: each release file under 2 GiB (2.147 GB)
 PREFIX = '3ds/CanyonFlight/scenery/'
 STAMP = (2026, 12, 18, 0, 0, 0)
 
