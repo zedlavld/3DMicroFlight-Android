@@ -24,6 +24,9 @@ static unsigned jobBytes;static int jobDimension;
    stage 1 open, 2 short header, 3 header mismatch, 4 short payload, 5 file longer than expected,
    6 (v35.08) the tile's folder itself cannot be opened, so the fault is in the folder above it. */
 static int ioRetried,ioRecovered,ioRequeued,lastStage,lastErrno,lastGot;static StreamKey lastKey;
+#ifdef CF_ANDROID
+static unsigned char folderState[2][256][256]; /* region packs: see folderInstalled */
+#endif
 static int readTile(const char *path,StreamKey key,int *stage,int *err,int *got){
  unsigned bytes=streamTileBytes(key);unsigned char header[32];*got=0;
  errno=0;FILE *f=fopen(path,"rb");
@@ -93,6 +96,9 @@ int initSceneryStream(void){
  char marker[1024]={0};size_t n=fread(marker,1,sizeof(marker)-1,f);fclose(f);
  if(n==sizeof(marker)-1||!strstr(marker,"\"version\": 17")||!strstr(marker,"\"complete\": true"))return 0;
  quit=jobState=jobValid=blocked=ioFailures=ioRetried=ioRecovered=ioRequeued=lastStage=0;tick=resident=0;
+#ifdef CF_ANDROID
+ memset(folderState,0,sizeof(folderState)); /* packs added since the last start are found */
+#endif
  staging=malloc(streamTileBytes((StreamKey){0,0,0}));if(!staging)return 0;LightEvent_Init(&wake,RESET_ONESHOT);
  worker=threadCreate(diskWorker,NULL,16384,0x38,-2,false);if(!worker){free(staging);staging=NULL;return 0;}
  /* Whole pool now, while the linear heap is unfragmented, but only what fits
@@ -116,7 +122,22 @@ void freeSceneryStream(void){
  for(int i=0;i<STREAM_SLOTS;i++){evict(i);releaseTexture(i);}
  free(staging);staging=NULL;enabled=0;poolMode=0;memset(poolInfo,0,sizeof(poolInfo));
 }
+#ifdef CF_ANDROID
+/* Region packs: a user may install only some regions. A tile whose 16 x 16 folder is not on the device
+   counts as not catalogued, so the ground there falls back to the ground colours as outside the scenery
+   (no retries, no TILE ERROR). Each folder is looked up once per session: 0 unknown, 1 present, 2 absent. */
+static int folderInstalled(StreamKey k){
+ int bx=k.x>=0?k.x/16:-((15-k.x)/16),by=k.y>=0?k.y/16:-((15-k.y)/16),t=k.tier?1:0;
+ if(bx<-128||bx>127||by<-128||by>127)return 1;
+ unsigned char *s=&folderState[t][bx+128][by+128];
+ if(!*s){char dir[160],mapped[640];struct stat st;snprintf(dir,sizeof(dir),"sdmc:/3ds/CanyonFlight/scenery/stream32/%c%d_%d",t?'c':'f',bx,by);
+  *s=stat(cf_map_path(dir,mapped,sizeof(mapped)),&st)==0?1:2;}
+ return *s==1;
+}
+static int catalogued(StreamKey k){return streamCatalogHas(corridor_index_bin,corridor_index_bin_size,k)&&folderInstalled(k);}
+#else
 static int catalogued(StreamKey k){return streamCatalogHas(corridor_index_bin,corridor_index_bin_size,k);}
+#endif
 static int requestWindow(StreamWindow *w,StreamPins pinned){
  StreamPins protect=pinned;int missing=-1;
  int any=0,all=1;for(int i=0;i<IMAGERY_FINE_TILES;i++)if(catalogued(w->keys[i]))any=1;else all=0;
