@@ -12,6 +12,27 @@ scenery stays.
 - **About 40 MB** for the app alone. The full US scenery needs **about 25 GB** more.
 - **A PC with a USB cable** to copy the scenery (optional, but the ground is plain colour without it).
 
+## Recommended specs
+
+The graphics chip matters most. The game picks a graphics level (Very low, Low, Medium or High) on the
+first flight and steps down if the frame rate stays low or the device gets hot; you can change it in the menu.
+The numbers below were measured on these devices with the full scenery.
+
+| | Minimum | Recommended | High graphics |
+|---|---|---|---|
+| Graphics chip | OpenGL ES 3.0; entry level such as Mali-G57 | Mali-G68, Adreno 6xx or newer | Snapdragon 8 Gen 2 class (Adreno 740) |
+| Memory | 3 GB | 4 GB | 8 GB or more |
+| Tested on | ECOPAD A30Pro tablet (Unisoc T606) | Samsung Galaxy A16 5G (Exynos 1330, 3.5 GB) | AYN Thor (Snapdragon 8 Gen 2, 16 GB) |
+| Frame rate | Very low: about 20 FPS outside, 48 in the cockpit; Low: 5-11 | Very low: 66-77 FPS; Low: 36-61; Medium: 18-33 | High: 48-60 FPS |
+| Feels | Playable but slow | Smooth | Smooth with full detail |
+
+- High graphics on a recommended-class phone runs at 8-22 FPS; leave it at Very low or Low there.
+- The game uses about 550 MB of memory at Very low.
+- Long flights warm the device: the Galaxy A16 stayed cool (thermal status at most 1) through 3.5 hours,
+  the entry-level tablet reached moderate (status 2) but never throttled.
+- Test reports: [Galaxy A16](docs/tests/phone_a16_test_20261217.md),
+  [ECOPAD A30Pro tablet](docs/tests/tablet_long_test_20261214.md).
+
 ## Step 1: Install the app
 
 1. Download `3DMicroFlight-Android-0.2-beta.apk` from the release page.
